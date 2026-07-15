@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — QA Review</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a1a;--bg2:#242424;--bd:#333;--fg:#e8e8e8;--fg2:#999;
+  --acc:#4a9eff;--grn:#4caf7d;--red:#e05c5c;--ylw:#f0c040;--r:6px;
+}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px}
+header{background:var(--bg2);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:16px;font-weight:600}
+header a{color:var(--acc);font-size:13px;text-decoration:none}
+header a:hover{text-decoration:underline}
+.badge{background:var(--bd);border-radius:4px;padding:2px 8px;font-size:12px}
+.badge.ok{background:#1e3a2a;color:var(--grn)}
+.badge.warn{background:#3a320e;color:var(--ylw)}
+.badge.err{background:#3a1414;color:var(--red)}
+
+.upload-zone{padding:32px 20px;text-align:center;border-bottom:1px solid var(--bd)}
+.upload-zone h2{font-size:15px;margin-bottom:8px}
+.upload-zone p{color:var(--fg2);font-size:13px;margin-bottom:20px}
+.drop-area{border:2px dashed var(--bd);border-radius:var(--r);padding:40px;margin:0 auto 20px;max-width:600px;cursor:pointer;transition:border-color 0.2s}
+.drop-area:hover,.drop-area.drag-over{border-color:var(--acc)}
+.drop-area p{color:var(--fg2);font-size:13px}
+.drop-area strong{color:var(--fg)}
+
+.toolbar{display:flex;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+input[type=password],input[type=text]{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 10px;font-size:13px;width:260px}
+input:focus{outline:none;border-color:var(--acc)}
+button{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 14px;font-size:13px;cursor:pointer}
+button:hover{background:var(--bd)}
+button:disabled{opacity:0.4;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:hover{opacity:0.9}
+button.success{border-color:var(--grn);color:var(--grn)}
+button.success:hover{background:var(--grn);color:#fff}
+
+.summary-bar{display:flex;gap:16px;padding:12px 20px;border-bottom:1px solid var(--bd);align-items:center;flex-wrap:wrap}
+.summary-bar .stat{font-size:13px}
+.summary-bar .stat b{font-size:15px;margin-right:4px}
+.summary-bar .stat.ok b{color:var(--grn)}
+.summary-bar .stat.warn b{color:var(--ylw)}
+.summary-bar .stat.err b{color:var(--red)}
+.filter-btns{margin-left:auto;display:flex;gap:6px}
+.filter-btn{padding:4px 12px;font-size:12px}
+.filter-btn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+
+.consistency-panel{margin:12px 20px;background:var(--bg2);border:1px solid var(--ylw);border-radius:var(--r);padding:12px 16px;display:none}
+.consistency-panel h3{font-size:13px;color:var(--ylw);margin-bottom:8px}
+.consistency-panel li{font-size:13px;color:var(--fg2);margin-left:16px;margin-bottom:4px}
+
+table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;background:var(--bg2);z-index:10}
+th{padding:10px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--fg2);border-bottom:1px solid var(--bd)}
+th:first-child{width:50px}
+th:nth-child(2){width:34px}
+th:last-child{width:120px}
+td{padding:10px 12px;border-bottom:1px solid var(--bd);vertical-align:top;font-size:13px}
+tr.row-ok td{background:transparent}
+tr.row-warning td{background:rgba(240,192,64,0.04)}
+tr.row-error td{background:rgba(224,92,92,0.06)}
+tr:hover td{filter:brightness(1.08)}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.dot-ok{background:var(--grn)}
+.dot-warning{background:var(--ylw)}
+.dot-error{background:var(--red)}
+.src-cell{color:var(--fg2)}
+.tgt-cell{}
+.issues-cell{font-size:12px}
+.issue-tag{display:inline-block;background:rgba(224,92,92,0.15);color:var(--red);border-radius:3px;padding:1px 6px;margin:2px 2px 0 0;font-size:11px}
+.issue-tag.warn{background:rgba(240,192,64,0.15);color:var(--ylw)}
+.corrected-cell{color:var(--grn);font-style:italic}
+.act-cell{display:flex;gap:4px;flex-wrap:wrap}
+.act-cell button{padding:3px 8px;font-size:11px}
+
+.progress-wrap{padding:20px;text-align:center;display:none}
+.progress-bar-outer{background:var(--bg2);border-radius:var(--r);height:8px;width:100%;max-width:500px;margin:12px auto}
+.progress-bar-inner{background:var(--acc);height:8px;border-radius:var(--r);width:0%;transition:width 0.3s}
+.progress-label{color:var(--fg2);font-size:13px;margin-top:8px}
+
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:999;transition:opacity 0.3s}
+.toast.ok{border-color:var(--grn);color:var(--grn)}
+.toast.err{border-color:var(--red);color:var(--red)}
+
+.paste-input{width:100%;min-height:80px;background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:10px;font-family:inherit;font-size:13px;resize:vertical;margin-top:8px}
+.paste-input:focus{outline:none;border-color:var(--acc)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BCSFlow — QA Review</h1>
+  <span id="hd-status" class="badge">No file loaded</span>
+  <a href="/">← Back to BCSFlow</a>
+  <a href="/tm-editor" target="_blank">TM Editor</a>
+</header>
+
+<!-- Upload zone -->
+<div class="upload-zone" id="upload-zone">
+  <h2>Upload translated file for QA review</h2>
+  <p>Upload a bilingual XLIFF/sdlxliff/mqxliff, or paste source + translation pairs below.</p>
+  <div class="drop-area" id="drop-area" onclick="document.getElementById('file-input').click()"
+       ondragover="ev.preventDefault();this.classList.add('drag-over')"
+       ondragleave="this.classList.remove('drag-over')"
+       ondrop="onDrop(event)">
+    <p><strong>Click to upload</strong> or drag &amp; drop</p>
+    <p>.xliff · .sdlxliff · .mqxliff</p>
+  </div>
+  <input type="file" id="file-input" accept=".xliff,.sdlxliff,.mqxliff" style="display:none" onchange="onFileSelect(this)">
+  <p style="margin-bottom:12px;color:var(--fg2)">— or paste source + translation pairs (one per line, tab-separated) —</p>
+  <textarea class="paste-input" id="paste-input" placeholder="EN source&#9;BS translation&#10;Draw the outline first&#9;Nacrtajte konture prvi&#10;Add shading&#9;Dodajte sjenčanje"></textarea>
+  <div style="margin-top:12px">
+    <button class="primary" onclick="loadPasted()">Load pasted pairs</button>
+  </div>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar" id="toolbar" style="display:none">
+  <input type="password" id="api-key" placeholder="Anthropic API key…">
+  <button class="primary" id="run-btn" onclick="runQA()">▶ Run QA Review</button>
+  <button onclick="resetAll()">✕ New file</button>
+  <span id="file-label" style="color:var(--fg2);font-size:12px"></span>
+  <button class="success" id="export-btn" onclick="exportResults()" style="display:none;margin-left:auto">↓ Export corrections</button>
+</div>
+
+<!-- Progress -->
+<div class="progress-wrap" id="progress-wrap">
+  <div class="progress-bar-outer"><div class="progress-bar-inner" id="progress-bar"></div></div>
+  <div class="progress-label" id="progress-label">Preparing…</div>
+</div>
+
+<!-- Summary bar -->
+<div class="summary-bar" id="summary-bar" style="display:none">
+  <span class="stat ok"><b id="cnt-ok">0</b>OK</span>
+  <span class="stat warn"><b id="cnt-warn">0</b>Warnings</span>
+  <span class="stat err"><b id="cnt-err">0</b>Errors</span>
+  <span class="stat"><b id="cnt-total">0</b>Total</span>
+  <div class="filter-btns">
+    <button class="filter-btn active" data-f="all" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" data-f="error" onclick="setFilter('error',this)">Errors only</button>
+    <button class="filter-btn" data-f="issues" onclick="setFilter('issues',this)">Issues only</button>
+  </div>
+</div>
+
+<!-- Consistency panel -->
+<div class="consistency-panel" id="consistency-panel">
+  <h3>⚠ Consistency issues across file</h3>
+  <ul id="consistency-list"></ul>
+</div>
+
+<!-- Results table -->
+<div style="overflow-x:auto">
+<table id="results-table" style="display:none">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th></th>
+      <th>Source (EN)</th>
+      <th>Translation (bs-BA)</th>
+      <th>Issues</th>
+      <th>Suggested correction</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="results-body"></tbody>
+</table>
+</div>
+
+<script>
+let segments=[];
+let qaResults=[];
+let currentFilter='all';
+
+// ── File loading ──────────────────────────────────────────────────────────────
+
+function onDrop(ev){
+  ev.preventDefault();
+  document.getElementById('drop-area').classList.remove('drag-over');
+  const file=ev.dataTransfer.files[0];
+  if(file) loadFile(file);
+}
+
+function onFileSelect(input){
+  if(input.files[0]) loadFile(input.files[0]);
+}
+
+function loadFile(file){
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const text=ev.target.result;
+    segments=parseXliff(text);
+    if(!segments.length){toast('No translatable segments found','err');return;}
+    showToolbar(file.name, segments.length);
+  };
+  reader.readAsText(file,'utf-8');
+}
+
+function loadPasted(){
+  const raw=document.getElementById('paste-input').value.trim();
+  if(!raw){toast('No content pasted','err');return;}
+  const lines=raw.split('\n').filter(l=>l.trim());
+  segments=[];
+  lines.forEach((l,i)=>{
+    const parts=l.split('\t');
+    if(parts.length>=2){
+      segments.push({id:i+1,src:parts[0].trim(),tgt:parts[1].trim()});
+    }
+  });
+  if(!segments.length){toast('No tab-separated pairs found','err');return;}
+  showToolbar('Pasted content', segments.length);
+}
+
+function parseXliff(text){
+  const parser=new DOMParser();
+  const doc=parser.parseFromString(text,'application/xml');
+  const units=doc.querySelectorAll('trans-unit');
+  const segs=[];
+  let idx=1;
+  units.forEach(tu=>{
+    const src=tu.querySelector('source');
+    const tgt=tu.querySelector('target');
+    if(!src) return;
+    const srcText=(src.textContent||'').trim();
+    if(!srcText||srcText.length<2) return;
+    const tgtText=tgt?(tgt.textContent||'').trim():'';
+    if(!tgtText) return;
+    segs.push({id:idx++,src:srcText,tgt:tgtText});
+  });
+  return segs;
+}
+
+function showToolbar(name, count){
+  document.getElementById('upload-zone').style.display='none';
+  document.getElementById('toolbar').style.display='flex';
+  document.getElementById('file-label').textContent=name+' — '+count+' segments';
+  document.getElementById('hd-status').textContent=count+' segments loaded';
+  document.getElementById('hd-status').className='badge';
+}
+
+// ── QA Run ────────────────────────────────────────────────────────────────────
+
+async function runQA(){
+  const key=document.getElementById('api-key').value.trim();
+  if(!key){toast('API key required','err');return;}
+  if(!segments.length){toast('No segments loaded','err');return;}
+
+  document.getElementById('run-btn').disabled=true;
+  document.getElementById('progress-wrap').style.display='block';
+  document.getElementById('summary-bar').style.display='none';
+  document.getElementById('results-table').style.display='none';
+  document.getElementById('export-btn').style.display='none';
+
+  const batchSize=20;
+  const totalBatches=Math.ceil(segments.length/batchSize);
+  qaResults=[];
+  let consistencyIssues=[];
+
+  for(let b=0;b<totalBatches;b++){
+    const batch=segments.slice(b*batchSize,(b+1)*batchSize);
+    setProgress(Math.round((b/totalBatches)*90),
+      `Reviewing batch ${b+1} of ${totalBatches} (${segments.length} segments total)…`);
+
+    try{
+      const resp=await fetch('/qa/run',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({api_key:key,segments:batch})
+      });
+      const data=await resp.json();
+      if(data.error){toast('QA error: '+data.error,'err');break;}
+      qaResults.push(...(data.segments||[]));
+      consistencyIssues.push(...(data.consistency_issues||[]));
+    }catch(e){
+      toast('Batch failed: '+e.message,'err');
+    }
+  }
+
+  setProgress(100,'Review complete');
+  setTimeout(()=>{
+    document.getElementById('progress-wrap').style.display='none';
+    renderResults(consistencyIssues);
+  },400);
+  document.getElementById('run-btn').disabled=false;
+}
+
+function setProgress(pct, label){
+  document.getElementById('progress-bar').style.width=pct+'%';
+  document.getElementById('progress-label').textContent=label;
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+
+function renderResults(consistencyIssues){
+  const ok=qaResults.filter(s=>s.status==='ok').length;
+  const warn=qaResults.filter(s=>s.status==='warning').length;
+  const err=qaResults.filter(s=>s.status==='error').length;
+
+  document.getElementById('cnt-ok').textContent=ok;
+  document.getElementById('cnt-warn').textContent=warn;
+  document.getElementById('cnt-err').textContent=err;
+  document.getElementById('cnt-total').textContent=qaResults.length;
+  document.getElementById('summary-bar').style.display='flex';
+  document.getElementById('hd-status').textContent=err+' errors · '+warn+' warnings';
+  document.getElementById('hd-status').className='badge '+(err>0?'err':warn>0?'warn':'ok');
+
+  // Consistency panel
+  if(consistencyIssues.length){
+    const panel=document.getElementById('consistency-panel');
+    const list=document.getElementById('consistency-list');
+    list.innerHTML=consistencyIssues.map(i=>`<li>${esc(i)}</li>`).join('');
+    panel.style.display='block';
+  }
+
+  renderTable();
+  document.getElementById('results-table').style.display='table';
+  document.getElementById('export-btn').style.display='inline-block';
+}
+
+function renderTable(){
+  const tbody=document.getElementById('results-body');
+  tbody.innerHTML='';
+
+  qaResults.forEach((seg,i)=>{
+    if(currentFilter==='error'&&seg.status!=='error') return;
+    if(currentFilter==='issues'&&seg.status==='ok') return;
+
+    // Find matching source segment
+    const srcSeg=segments.find(s=>s.id===seg.id)||{src:'',tgt:''};
+
+    const tr=document.createElement('tr');
+    tr.className='row-'+seg.status;
+    tr.id='qrow-'+seg.id;
+
+    const dotClass=seg.status==='ok'?'dot-ok':seg.status==='warning'?'dot-warning':'dot-error';
+    const issues=seg.issues||[];
+    const issueTags=issues.map(iss=>{
+      const isWarn=seg.status==='warning';
+      return `<span class="issue-tag ${isWarn?'warn':''}">${esc(iss)}</span>`;
+    }).join('');
+
+    const corrected=seg.corrected||'';
+    const currentTgt=getCurrentTgt(seg.id, srcSeg.tgt);
+
+    tr.innerHTML=`
+      <td style="color:var(--fg2)">${seg.id}</td>
+      <td><span class="status-dot ${dotClass}" title="${seg.status}"></span></td>
+      <td class="src-cell">${esc(srcSeg.src)}</td>
+      <td class="tgt-cell" id="tgt-${seg.id}">${esc(currentTgt)}</td>
+      <td class="issues-cell">${issueTags||'<span style="color:var(--grn);font-size:12px">✓</span>'}</td>
+      <td class="corrected-cell" id="corr-${seg.id}">${corrected?esc(corrected):''}</td>
+      <td class="act-cell" id="act-${seg.id}">
+        ${corrected?`<button onclick="acceptCorrection(${seg.id})" class="success">✓ Accept</button>
+        <button onclick="editCorrection(${seg.id},'${esc2(corrected)}')">Edit</button>`:''}
+      </td>`;
+
+    tbody.appendChild(tr);
+  });
+}
+
+function getCurrentTgt(id, fallback){
+  // Return the current (possibly accepted) translation
+  const cell=document.getElementById('tgt-'+id);
+  return cell?cell.textContent:fallback;
+}
+
+function acceptCorrection(id){
+  const corrCell=document.getElementById('corr-'+id);
+  const tgtCell=document.getElementById('tgt-'+id);
+  const actCell=document.getElementById('act-'+id);
+  if(!corrCell||!tgtCell) return;
+  const corrText=corrCell.textContent;
+  tgtCell.textContent=corrText;
+  tgtCell.style.color='var(--grn)';
+  corrCell.textContent='';
+  actCell.innerHTML='<span style="color:var(--grn);font-size:12px">✓ Accepted</span>';
+  // Mark row as ok
+  const row=document.getElementById('qrow-'+id);
+  if(row) row.className='row-ok';
+  // Update our qaResults
+  const r=qaResults.find(s=>s.id===id);
+  if(r){r.accepted_correction=corrText;r.status='ok';}
+  toast('Accepted','ok');
+}
+
+function editCorrection(id, current){
+  const actCell=document.getElementById('act-'+id);
+  actCell.innerHTML=`
+    <textarea id="edit-${id}" style="width:100%;background:var(--bg);border:1px solid var(--acc);color:var(--fg);border-radius:4px;padding:4px;font-size:12px;min-height:40px">${esc(current)}</textarea>
+    <button onclick="saveEdit(${id})" class="success" style="margin-top:4px">Save</button>
+    <button onclick="renderTable()" style="margin-top:4px">Cancel</button>`;
+}
+
+function saveEdit(id){
+  const val=document.getElementById('edit-'+id).value.trim();
+  if(!val) return;
+  const corrCell=document.getElementById('corr-'+id);
+  if(corrCell) corrCell.textContent=val;
+  const r=qaResults.find(s=>s.id===id);
+  if(r) r.corrected=val;
+  acceptCorrection(id);
+}
+
+function setFilter(f, btn){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+
+function exportResults(){
+  // Build TSV: id, src, original_tgt, final_tgt, status, issues
+  let rows=['ID\tSource\tOriginal\tFinal\tStatus\tIssues'];
+  qaResults.forEach(seg=>{
+    const srcSeg=segments.find(s=>s.id===seg.id)||{src:'',tgt:''};
+    const finalTgt=seg.accepted_correction||srcSeg.tgt;
+    const issues=(seg.issues||[]).join('; ');
+    rows.push([seg.id,srcSeg.src,srcSeg.tgt,finalTgt,seg.status,issues].map(v=>
+      '"'+(v||'').replace(/"/g,'""')+'"').join('\t'));
+  });
+  const blob=new Blob([rows.join('\n')],{type:'text/tab-separated-values;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='bcsflow_qa_'+new Date().toISOString().slice(0,10)+'.tsv';
+  a.click();
+  toast('Exported','ok');
+}
+
+function resetAll(){
+  segments=[];
+  qaResults=[];
+  document.getElementById('upload-zone').style.display='block';
+  document.getElementById('toolbar').style.display='none';
+  document.getElementById('summary-bar').style.display='none';
+  document.getElementById('results-table').style.display='none';
+  document.getElementById('consistency-panel').style.display='none';
+  document.getElementById('progress-wrap').style.display='none';
+  document.getElementById('hd-status').textContent='No file loaded';
+  document.getElementById('hd-status').className='badge';
+  document.getElementById('paste-input').value='';
+  document.getElementById('file-input').value='';
+}
+
+function esc(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function esc2(s){
+  return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+function toast(msg,type='ok'){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');
+  t.className='toast '+(type==='err'?'err':'ok');
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},2500);
+}
+</script>
+</body>
+</html>

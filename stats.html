@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — Stats</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1C1C1A;--sf:#252523;--bd:rgba(255,255,255,.08);--bds:rgba(255,255,255,.14);--tx:#EDECEA;--mu:#9A9996;--fa:#505050;--ac:#1D9E75;--ad:#25C48F;--al:#0A2E1E;--dn:#D94040;--wn:#D97D10;--r:7px}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px}
+header{background:var(--sf);border-bottom:1px solid var(--bd);padding:12px 24px;display:flex;align-items:center;gap:16px}
+header h1{font-size:16px;font-weight:700}
+header h1 em{color:var(--ac);font-style:normal}
+header a{color:var(--ac);font-size:13px;text-decoration:none;margin-left:auto}
+.page{padding:24px;max-width:1100px}
+h2{font-size:13px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:28px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.card .val{font-size:28px;font-weight:700;line-height:1;margin-bottom:4px}
+.card .lbl{font-size:12px;color:var(--mu)}
+.card.green .val{color:var(--ad)}
+.card.amber .val{color:var(--wn)}
+.card.red .val{color:var(--dn)}
+.card.blue .val{color:#6ab0ff}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:28px}
+@media(max-width:600px){.two-col{grid-template-columns:1fr}}
+.box{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:16px}
+.box h3{font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bar-label{width:90px;font-size:12px;color:var(--mu);text-align:right;flex-shrink:0}
+.bar-track{flex:1;height:8px;background:var(--bd);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;background:var(--ac);border-radius:4px;transition:width .5s}
+.bar-val{width:40px;font-size:12px;color:var(--tx)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:7px 10px;text-align:left;font-size:11px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--bds)}
+td{padding:7px 10px;border-bottom:1px solid var(--bd);color:var(--mu)}
+td:first-child{color:var(--tx);font-family:monospace;font-size:11px}
+tr:hover td{background:rgba(255,255,255,.02)}
+.badge{display:inline-block;padding:1px 7px;border-radius:8px;font-size:10px;font-weight:600}
+.b-translate{background:var(--al);color:var(--ad)}
+.b-approve{background:#1A2E0A;color:#7DC44F}
+.b-correction{background:#2E1A00;color:var(--wn)}
+.b-api{background:#0A1A2E;color:#6ab0ff}
+.rebuild-section{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:16px;margin-bottom:28px}
+.rebuild-section h3{font-size:12px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.07em;margin-bottom:12px}
+.rebuild-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+select,button{padding:6px 12px;border:1px solid var(--bds);border-radius:var(--r);background:var(--bg);color:var(--tx);font-size:13px;cursor:pointer}
+button{transition:all .15s}
+button:hover{background:var(--bd)}
+button.primary{background:var(--ac);border-color:var(--ac);color:#fff}
+button.primary:hover{opacity:.9}
+.rebuild-out{margin-top:8px;font-size:11px;font-family:monospace;color:var(--mu);white-space:pre-wrap;max-height:120px;overflow-y:auto;background:var(--bg);padding:8px;border-radius:4px;border:1px solid var(--bd)}
+.refresh-note{font-size:12px;color:var(--fa);margin-left:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1>BCS<em>Flow</em> — Usage Stats</h1>
+  <button onclick="loadStats()" style="font-size:12px;padding:5px 10px">↻ Refresh</button>
+  <span class="refresh-note" id="refresh-note">Loading…</span>
+  <a href="/">← Back to BCSFlow</a>
+</header>
+
+<div class="page">
+
+  <!-- Summary cards -->
+  <h2>Overview</h2>
+  <div class="cards" id="cards">
+    <div class="card"><div class="val" id="c-total">—</div><div class="lbl">Translations</div></div>
+    <div class="card green"><div class="val" id="c-approvals">—</div><div class="lbl">Approvals</div></div>
+    <div class="card amber"><div class="val" id="c-corrections">—</div><div class="lbl">Corrections</div></div>
+    <div class="card red"><div class="val" id="c-correction-rate">—</div><div class="lbl">Correction rate</div></div>
+    <div class="card blue"><div class="val" id="c-fuzzy">—</div><div class="lbl">Fuzzy hit rate</div></div>
+    <div class="card"><div class="val" id="c-tokens">—</div><div class="lbl">Tokens used</div></div>
+    <div class="card green"><div class="val" id="c-saved">—</div><div class="lbl">Tokens saved (cache)</div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="two-col">
+    <div class="box">
+      <h3>By client</h3>
+      <div id="chart-client"></div>
+    </div>
+    <div class="box">
+      <h3>By language</h3>
+      <div id="chart-lang"></div>
+    </div>
+  </div>
+
+  <!-- Prompt version history -->
+  <div class="rebuild-section" style="margin-bottom:16px">
+    <h3>Prompt Version History — restore a previous version</h3>
+    <div class="rebuild-row">
+      <select id="vr-register"><option value="vi">Vi — formal</option><option value="ti">ti — informal</option></select>
+      <select id="vr-lang"><option value="bs">bs-BA</option><option value="hr">hr-HR</option></select>
+      <button onclick="loadVersions()">Load versions</button>
+    </div>
+    <div id="versions-list" style="margin-top:10px"></div>
+  </div>
+
+  <!-- Prompt rebuilder -->
+  <div class="rebuild-section">
+    <h3>Prompt Rebuilder — regenerate from YAML source files</h3>
+    <div class="rebuild-row">
+      <select id="rb-register"><option value="vi">Vi — formal</option><option value="ti">ti — informal</option></select>
+      <select id="rb-client"><option value="">No client (base)</option><option value="vozoplus">VozoPlus</option></select>
+      <button class="primary" onclick="rebuildPrompt()">⚡ Rebuild prompt</button>
+      <span id="rb-status" style="font-size:12px;color:var(--mu)"></span>
+    </div>
+    <div class="rebuild-out" id="rb-out" style="display:none"></div>
+    <p style="font-size:12px;color:var(--fa);margin-top:8px">Reads ling_guidelines_*.yaml and client config files and regenerates the .txt prompt file. Use this after editing the YAML source files.</p>
+  </div>
+
+  <!-- Recent events log -->
+  <div class="box">
+    <h3>Recent events (last 50)</h3>
+    <table>
+      <thead><tr><th>Time</th><th>Event</th><th>Lang</th><th>Client</th><th>Details</th></tr></thead>
+      <tbody id="events-body"></tbody>
+    </table>
+    <div style="margin-top:10px;display:flex;gap:8px">
+      <button onclick="clearLog()" style="font-size:12px;padding:4px 10px;border-color:var(--dn);color:var(--dn)">Clear log</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+async function loadStats(){
+  document.getElementById('refresh-note').textContent='Loading…';
+  try{
+    const r=await fetch('/stats/data');
+    const d=await r.json();
+    const s=d.summary||{};
+
+    document.getElementById('c-total').textContent=s.total_translations||0;
+    document.getElementById('c-approvals').textContent=s.total_approvals||0;
+    document.getElementById('c-corrections').textContent=s.total_corrections||0;
+    document.getElementById('c-correction-rate').textContent=(s.correction_rate_pct||0)+'%';
+    document.getElementById('c-fuzzy').textContent=(s.fuzzy_hit_rate_pct||0)+'%';
+    const tok=(s.total_input_tokens||0)+(s.total_output_tokens||0);
+    document.getElementById('c-tokens').textContent=tok>1000?Math.round(tok/1000)+'K':tok;
+    const saved=s.total_cache_tokens_saved||0;
+    document.getElementById('c-saved').textContent=saved>1000?Math.round(saved/1000)+'K':saved;
+
+    // Client chart
+    renderBars('chart-client', s.by_client||{});
+    renderBars('chart-lang', s.by_lang||{});
+
+    // Events table
+    const tbody=document.getElementById('events-body');
+    tbody.innerHTML='';
+    const events=(d.recent||[]).reverse();
+    events.forEach(e=>{
+      const tr=document.createElement('tr');
+      const ev=e.event||'';
+      const badgeCls=ev==='translate'?'b-translate':ev==='approve'?'b-approve':ev==='api_response'?'b-api':'b-correction';
+      let details='';
+      if(ev==='translate') details=`words: ${e.source_words||0}, fuzzy: ${e.fuzzy_count||0} (top: ${e.fuzzy_top||0})`;
+      if(ev==='approve') details=e.was_correction?'correction':'new entry';
+      if(ev==='api_response') details=`in: ${e.input_tokens||0}, out: ${e.output_tokens||0}, cached: ${e.cache_read||0}`;
+      tr.innerHTML=`<td>${(e.ts||'').slice(11,19)}</td><td><span class="badge ${badgeCls}">${ev}</span></td><td>${e.lang||'—'}</td><td>${e.client||'—'}</td><td>${details}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('refresh-note').textContent='Updated '+new Date().toLocaleTimeString();
+  }catch(err){
+    document.getElementById('refresh-note').textContent='Error: '+err.message;
+  }
+}
+
+function renderBars(containerId, data){
+  const el=document.getElementById(containerId);
+  if(!el)return;
+  const entries=Object.entries(data).sort((a,b)=>b[1]-a[1]);
+  const max=entries.length?entries[0][1]:1;
+  el.innerHTML=entries.map(([k,v])=>`
+    <div class="bar-row">
+      <span class="bar-label">${k}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(v/max*100)}%"></div></div>
+      <span class="bar-val">${v}</span>
+    </div>`).join('') || '<span style="color:var(--fa);font-size:12px">No data yet</span>';
+}
+
+async function loadVersions(){
+  const reg=document.getElementById('vr-register').value;
+  const lang=document.getElementById('vr-lang').value;
+  const r=await fetch('/prompt/versions',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({register:reg,lang})});
+  const d=await r.json();
+  const el=document.getElementById('versions-list');
+  if(d.error){el.innerHTML='<span style="color:var(--dn)">'+d.error+'</span>';return;}
+  if(!d.versions.length){el.innerHTML='<span style="color:var(--fa)">No versions saved yet. Versions are created automatically when you add rules or edit prompts.</span>';return;}
+  el.innerHTML='<table style="width:100%;font-size:12px"><thead><tr><th>Version</th><th>Saved</th><th>Preview</th><th></th></tr></thead><tbody>'
+    +d.versions.map(v=>`<tr>
+      <td>v${v.version}</td>
+      <td style="color:var(--mu)">${v.modified}</td>
+      <td style="color:var(--fa);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v.preview}</td>
+      <td><button onclick="restoreVersion(${v.version},'${reg}','${lang}')" style="font-size:11px;padding:3px 8px;border-color:var(--wn);color:var(--wn)">Restore</button></td>
+    </tr>`).join('')+'</tbody></table>';
+}
+
+async function restoreVersion(ver,reg,lang){
+  if(!confirm('Restore version '+ver+'? The current prompt will be saved as v1.')) return;
+  const r=await fetch('/prompt/restore',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({register:reg,lang,version:ver})});
+  const d=await r.json();
+  if(d.restored){alert('Restored v'+ver+' as current prompt.');loadVersions();}
+  else alert('Error: '+(d.error||'unknown'));
+}
+
+async function rebuildPrompt(){
+  const reg=document.getElementById('rb-register').value;
+  const client=document.getElementById('rb-client').value;
+  const status=document.getElementById('rb-status');
+  const out=document.getElementById('rb-out');
+  status.textContent='Rebuilding…';
+  out.style.display='none';
+  try{
+    const r=await fetch('/prompt/rebuild',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({register:reg,client:client||null})});
+    const d=await r.json();
+    if(d.rebuilt){
+      status.textContent='✓ Rebuilt successfully';
+      if(d.output){out.textContent=d.output;out.style.display='block';}
+    } else {
+      status.textContent='✗ Error: '+(d.error||'unknown');
+      if(d.output){out.textContent=(d.error||'')+'\n'+d.output;out.style.display='block';}
+    }
+  }catch(e){
+    status.textContent='✗ '+e.message;
+  }
+}
+
+async function clearLog(){
+  if(!confirm('Clear all usage data? This cannot be undone.')) return;
+  await fetch('/stats/clear',{method:'POST'});
+  loadStats();
+}
+
+loadStats();
+setInterval(loadStats, 30000); // auto-refresh every 30 seconds
+</script>
+</body>
+</html>

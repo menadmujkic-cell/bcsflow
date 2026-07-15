@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — Batch</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1C1C1A;--sf:#252523;--bd:rgba(255,255,255,.08);--bds:rgba(255,255,255,.14);--tx:#EDECEA;--mu:#9A9996;--fa:#505050;--ac:#1D9E75;--ad:#25C48F;--al:#0A2E1E;--dn:#D94040;--wn:#D97D10;--wl:#2E1A00;--r:7px}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh}
+header{background:var(--sf);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:12px}
+header h1{font-size:16px;font-weight:700}
+header h1 em{color:var(--ac);font-style:normal}
+header a{color:var(--ac);font-size:13px;text-decoration:none;margin-left:auto}
+.page{padding:20px;max-width:980px;margin:0 auto}
+.settings-bar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:20px;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:140px}
+.field label{font-size:11px;color:var(--mu);font-weight:500}
+select,input[type=password]{background:var(--bg);border:1px solid var(--bds);color:var(--tx);border-radius:var(--r);padding:7px 10px;font-size:13px;width:100%}
+select:focus,input:focus{outline:none;border-color:var(--ac)}
+.drop-zone{border:2px dashed var(--bds);border-radius:var(--rl,10px);padding:40px 20px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:20px}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--ac);background:var(--al)}
+.drop-zone p{color:var(--fa);font-size:13px;margin-top:6px}
+.drop-zone strong{color:var(--tx)}
+.queue{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;margin-bottom:20px}
+.queue-header{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd);gap:10px}
+.queue-header h2{font-size:13px;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:8px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.06em;background:var(--bg);border-bottom:1px solid var(--bd)}
+td{padding:9px 12px;border-bottom:1px solid var(--bd);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.status-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:8px}
+.s-waiting{background:var(--bd);color:var(--mu)}
+.s-running{background:#0A2040;color:#6ab0ff}
+.s-done{background:var(--al);color:var(--ad)}
+.s-error{background:#2E0A0A;color:var(--dn)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid rgba(106,176,255,.3);border-top-color:#6ab0ff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.prog-bar{height:4px;background:var(--bd);border-radius:2px;overflow:hidden;margin-top:4px}
+.prog-fill{height:100%;background:var(--ac);border-radius:2px;transition:width .3s}
+button{padding:7px 14px;border:1px solid var(--bds);border-radius:var(--r);background:transparent;color:var(--mu);cursor:pointer;font-size:13px;transition:all .15s}
+button:hover{background:var(--bd);color:var(--tx)}
+button.primary{background:var(--ac);border-color:var(--ac);color:#fff}
+button.primary:hover{opacity:.9}
+button.sm{padding:3px 8px;font-size:11px}
+button:disabled{opacity:.35;cursor:not-allowed}
+.action-bar{display:flex;gap:8px;padding:14px 0 0}
+.stat{font-size:12px;color:var(--fa);margin-left:auto;align-self:center}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--sf);border:1px solid var(--bds);border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:999;transition:opacity .3s}
+.tok{border-color:var(--ac);color:var(--ac)}.terr{border-color:var(--dn);color:var(--dn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>BCS<em>Flow</em> — Batch Processor</h1>
+  <a href="/">← Back</a>
+</header>
+
+<div class="page">
+
+  <!-- Settings -->
+  <div class="settings-bar">
+    <div class="field">
+      <label>API Key</label>
+      <input type="password" id="ak" placeholder="sk-ant-…">
+    </div>
+    <div class="field">
+      <label>Language</label>
+      <select id="lang">
+        <option value="bs">bs-BA</option>
+        <option value="hr">hr-HR</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Register</label>
+      <select id="reg">
+        <option value="vi">Vi — formal</option>
+        <option value="ti">ti — informal</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Client</label>
+      <select id="client"></select>
+    </div>
+    <div class="field" style="margin-left:auto">
+      <label>&nbsp;</label>
+      <button class="primary" id="runBtn" onclick="runQueue()" disabled>▶ Translate All</button>
+    </div>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="drop-zone" id="dropZone"
+       onclick="document.getElementById('fileInput').click()"
+       ondragover="ev.preventDefault();this.classList.add('drag')"
+       ondragleave="this.classList.remove('drag')"
+       ondrop="onDrop(event)">
+    <svg viewBox="0 0 24 24" style="width:36px;height:36px;stroke:var(--fa);fill:none;stroke-width:1.5;margin-bottom:8px"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+    <strong>Drop XLIFF files here</strong>
+    <p>or click to select — .xliff · .sdlxliff · .mqxliff · multiple files supported</p>
+    <input type="file" id="fileInput" accept=".xliff,.sdlxliff,.mqxliff" multiple style="display:none" onchange="onFileSelect(this)">
+  </div>
+
+  <!-- Queue -->
+  <div class="queue" id="queuePanel" style="display:none">
+    <div class="queue-header">
+      <h2>Queue</h2>
+      <span id="queueStat" class="stat"></span>
+      <button class="sm" onclick="clearDone()">Clear done</button>
+      <button class="sm" style="border-color:var(--dn);color:var(--dn)" onclick="clearAll()">Clear all</button>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>File</th><th>Status</th><th>Progress</th><th>Result</th></tr></thead>
+      <tbody id="queueBody"></tbody>
+    </table>
+  </div>
+
+  <div class="action-bar">
+    <span id="overallStat" class="stat"></span>
+  </div>
+
+</div>
+
+<script>
+let queue=[]; // [{id, file, name, status, progress, result, data}]
+let running=false;
+
+// Load API key from server
+fetch('/api-key').then(r=>r.json()).then(d=>{if(d.loaded&&d.key)document.getElementById('ak').value=d.key;});
+
+// Load clients
+async function loadClients(){
+  const sel=document.getElementById('client');
+  try{
+    const d=await fetch('/clients').then(r=>r.json());
+    sel.innerHTML='';
+    Object.entries(d).forEach(([id,cfg])=>{
+      const o=document.createElement('option');
+      o.value=id; o.textContent=cfg.name||id;
+      sel.appendChild(o);
+    });
+  }catch(e){
+    sel.innerHTML='<option value="base">Base</option>';
+  }
+}
+loadClients();
+
+// File loading
+function onDrop(ev){
+  ev.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  addFiles(Array.from(ev.dataTransfer.files));
+}
+function onFileSelect(input){
+  addFiles(Array.from(input.files));
+  input.value='';
+}
+
+function addFiles(files){
+  const xliffTypes=['.xliff','.sdlxliff','.mqxliff'];
+  files.forEach(f=>{
+    const ext='.'+f.name.split('.').pop().toLowerCase();
+    if(!xliffTypes.includes(ext)){toast('Skipped '+f.name+' (unsupported format)','terr');return;}
+    if(queue.find(q=>q.name===f.name)){toast(f.name+' already in queue','terr');return;}
+    queue.push({id:Date.now()+Math.random(),file:f,name:f.name,status:'waiting',progress:0,result:null,data:null});
+  });
+  renderQueue();
+  document.getElementById('queuePanel').style.display=queue.length?'block':'none';
+  document.getElementById('runBtn').disabled=!queue.filter(q=>q.status==='waiting').length;
+}
+
+function renderQueue(){
+  const tbody=document.getElementById('queueBody');
+  tbody.innerHTML='';
+  queue.forEach((item,i)=>{
+    const tr=document.createElement('tr');
+    const statusCls={waiting:'s-waiting',running:'s-running',done:'s-done',error:'s-error'}[item.status];
+    const statusHtml=item.status==='running'
+      ?`<span class="status-badge s-running"><span class="spin"></span> Translating…</span>`
+      :`<span class="status-badge ${statusCls}">${item.status}</span>`;
+    const resultHtml=item.data
+      ?`<button class="sm" onclick="downloadResult(${i})" style="border-color:var(--ac);color:var(--ac)">↓ Download</button>`
+      :item.status==='error'?`<span style="font-size:11px;color:var(--dn)">${esc(item.result||'error')}</span>`
+      :'—';
+    const progressHtml=item.status==='running'||item.status==='done'
+      ?`<div style="font-size:11px;color:var(--mu)">${item.result||''}</div><div class="prog-bar"><div class="prog-fill" style="width:${item.progress}%"></div></div>`
+      :'';
+    tr.innerHTML=`<td style="color:var(--fa)">${i+1}</td><td>${esc(item.name)}</td><td>${statusHtml}</td><td>${progressHtml}</td><td>${resultHtml}</td>`;
+    tbody.appendChild(tr);
+  });
+  const done=queue.filter(q=>q.status==='done').length;
+  const err=queue.filter(q=>q.status==='error').length;
+  document.getElementById('queueStat').textContent=`${done}/${queue.length} done${err?' · '+err+' errors':''}`;
+  document.getElementById('overallStat').textContent=queue.length?`${queue.length} file${queue.length!==1?'s':''} in queue`:'';
+}
+
+async function runQueue(){
+  if(running){toast('Already running','terr');return;}
+  const key=document.getElementById('ak').value.trim();
+  if(!key){toast('API key required','terr');return;}
+  const waiting=queue.filter(q=>q.status==='waiting');
+  if(!waiting.length){toast('No files waiting','terr');return;}
+  running=true;
+  document.getElementById('runBtn').disabled=true;
+  const lang=document.getElementById('lang').value;
+  const reg=document.getElementById('reg').value;
+  const client=document.getElementById('client').value;
+  for(const item of waiting){
+    item.status='running';item.progress=0;item.result='Reading file…';
+    renderQueue();
+    try{
+      // Read file as base64
+      const b64=await fileToB64(item.file);
+      item.result='Translating…';
+      renderQueue();
+      const resp=await fetch('/batch/translate',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({api_key:key,data:b64,filename:item.name,lang,register:reg,client})});
+      const d=await resp.json();
+      if(d.error){
+        item.status='error';item.result=d.error;
+      } else {
+        item.status='done';item.progress=100;
+        item.data={b64:d.data,filename:d.filename};
+        item.result=`${d.total} segs · ${d.tm_hits} TM · ${d.api_calls} API${d.errors?' · '+d.errors+' err':''}`;
+      }
+    }catch(e){
+      item.status='error';item.result=e.message;
+    }
+    renderQueue();
+  }
+  running=false;
+  document.getElementById('runBtn').disabled=false;
+  toast('Batch complete','tok');
+}
+
+function downloadResult(i){
+  const item=queue[i];
+  if(!item||!item.data)return;
+  const bytes=Uint8Array.from(atob(item.data.b64),c=>c.charCodeAt(0));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([bytes],{type:'application/xml'}));
+  a.download=item.data.filename;
+  a.click();
+}
+
+function fileToB64(file){
+  return new Promise((res,rej)=>{
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const arr=new Uint8Array(ev.target.result);
+      let bin='';for(let i=0;i<arr.length;i++)bin+=String.fromCharCode(arr[i]);
+      res(btoa(bin));
+    };
+    reader.onerror=rej;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function clearDone(){queue=queue.filter(q=>q.status!=='done');renderQueue();document.getElementById('queuePanel').style.display=queue.length?'block':'none';}
+function clearAll(){if(running){toast('Cannot clear while running','terr');return;}queue=[];renderQueue();document.getElementById('queuePanel').style.display='none';}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function toast(msg,cls='tok'){document.querySelectorAll('.toast').forEach(t=>t.remove());const t=document.createElement('div');t.className='toast '+cls;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},2500);}
+</script>
+</body>
+</html>

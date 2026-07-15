@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — Subtitle Post-Editor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a1a;--bg2:#242424;--bd:#333;--fg:#e8e8e8;--fg2:#999;
+  --acc:#4a9eff;--grn:#4caf7d;--red:#e05c5c;--ylw:#f0c040;--r:6px;
+}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px}
+header{background:var(--bg2);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:16px;font-weight:600}
+header a{color:var(--acc);font-size:13px;text-decoration:none}
+.badge{background:var(--bd);border-radius:4px;padding:2px 8px;font-size:12px}
+.badge.ok{background:#1e3a2a;color:var(--grn)}
+.badge.warn{background:#3a320e;color:var(--ylw)}
+.badge.err{background:#3a1414;color:var(--red)}
+
+.upload-zone{padding:32px 20px;text-align:center;border-bottom:1px solid var(--bd)}
+.upload-zone h2{font-size:15px;margin-bottom:8px}
+.upload-zone p{color:var(--fg2);font-size:13px;margin-bottom:20px}
+.drop-area{border:2px dashed var(--bd);border-radius:var(--r);padding:40px;margin:0 auto 20px;max-width:600px;cursor:pointer;transition:border-color 0.2s}
+.drop-area:hover,.drop-area.drag-over{border-color:var(--acc)}
+.drop-area p{color:var(--fg2);font-size:13px}
+.drop-area strong{color:var(--fg)}
+
+.toolbar{display:flex;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap;display:none}
+input[type=password]{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 10px;font-size:13px;width:260px}
+input:focus{outline:none;border-color:var(--acc)}
+select{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 10px;font-size:13px}
+button{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 14px;font-size:13px;cursor:pointer}
+button:hover{background:var(--bd)}
+button:disabled{opacity:0.4;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:hover{opacity:0.9}
+button.success{border-color:var(--grn);color:var(--grn)}
+button.success:hover{background:var(--grn);color:#fff}
+button.danger{border-color:var(--red);color:var(--red)}
+
+.cps-bar{display:flex;gap:20px;padding:12px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap;font-size:13px;display:none}
+.cps-bar .stat b{font-size:15px;margin-right:4px}
+.cps-bar .stat.err b{color:var(--red)}
+.cps-bar .stat.warn b{color:var(--ylw)}
+.cps-bar .stat.ok b{color:var(--grn)}
+.filter-btns{margin-left:auto;display:flex;gap:6px}
+.filter-btn{padding:4px 12px;font-size:12px}
+.filter-btn.active{background:var(--acc);border-color:var(--acc);color:#fff}
+
+.progress-wrap{padding:20px;text-align:center;display:none}
+.progress-bar-outer{background:var(--bg2);border-radius:var(--r);height:8px;width:100%;max-width:500px;margin:12px auto}
+.progress-bar-inner{background:var(--acc);height:8px;border-radius:var(--r);width:0%;transition:width 0.3s}
+.progress-label{color:var(--fg2);font-size:13px;margin-top:8px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{position:sticky;top:0;background:var(--bg2);z-index:10}
+th{padding:8px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--fg2);border-bottom:1px solid var(--bd)}
+th:first-child{width:45px}
+th:nth-child(2){width:120px}
+th:nth-child(3){width:70px}
+td{padding:8px 12px;border-bottom:1px solid var(--bd);vertical-align:top}
+tr.ok td{background:transparent}
+tr.warn td{background:rgba(240,192,64,0.04)}
+tr.err td{background:rgba(224,92,92,0.06)}
+tr.changed td{background:rgba(74,158,255,0.04)}
+tr:hover td{filter:brightness(1.1)}
+.time-cell{font-family:monospace;font-size:11px;color:var(--fg2);white-space:nowrap}
+.cps-pill{display:inline-block;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:600}
+.cps-ok{background:#1e3a2a;color:var(--grn)}
+.cps-warn{background:#3a320e;color:var(--ylw)}
+.cps-err{background:#3a1414;color:var(--red)}
+.text-cell{white-space:pre-wrap;font-family:inherit}
+.changed-cell{white-space:pre-wrap;color:var(--grn);font-style:italic}
+.act-cell{display:flex;gap:4px;flex-wrap:wrap}
+.act-cell button{padding:3px 8px;font-size:11px}
+.inline-edit{width:100%;background:var(--bg);border:1px solid var(--acc);color:var(--fg);border-radius:4px;padding:4px 6px;font-size:13px;resize:vertical;min-height:40px;white-space:pre-wrap}
+.inline-edit:focus{outline:none}
+
+.pager{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--bd)}
+.pager span{color:var(--fg2);font-size:13px}
+
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:999;transition:opacity 0.3s}
+.toast.ok{border-color:var(--grn);color:var(--grn)}
+.toast.err{border-color:var(--red);color:var(--red)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BCSFlow — Subtitle Post-Editor</h1>
+  <span id="hd-status" class="badge">No file loaded</span>
+  <a href="/">← Back to BCSFlow</a>
+</header>
+
+<div class="upload-zone" id="upload-zone">
+  <h2>Upload SRT subtitle file for post-editing</h2>
+  <p>Upload a machine-translated SRT file. The tool will check CPS, then post-edit with the Croatian styleguide rules.</p>
+  <div class="drop-area" id="drop-area" onclick="document.getElementById('file-input').click()"
+       ondragover="event.preventDefault();this.classList.add('drag-over')"
+       ondragleave="this.classList.remove('drag-over')"
+       ondrop="onDrop(event)">
+    <p><strong>Click to upload</strong> or drag &amp; drop</p>
+    <p>.srt · .txt</p>
+  </div>
+  <input type="file" id="file-input" accept=".srt,.txt" style="display:none" onchange="onFileSelect(this)">
+</div>
+
+<div class="toolbar" id="toolbar">
+  <input type="password" id="api-key" placeholder="Anthropic API key…">
+  <select id="lang-sel">
+    <option value="hr">hr-HR (Croatian)</option>
+    <option value="bs">bs-BA (Bosnian)</option>
+  </select>
+  <button class="primary" id="run-btn" onclick="runPostedit()">▶ Post-Edit All</button>
+  <button onclick="runCpsOnly()">📊 CPS Check Only</button>
+  <button onclick="resetAll()">✕ New file</button>
+  <span id="file-label" style="color:var(--fg2);font-size:12px;margin-left:8px"></span>
+  <button class="success" id="export-btn" onclick="exportSrt()" style="display:none;margin-left:auto">↓ Export SRT</button>
+</div>
+
+<div class="cps-bar" id="cps-bar">
+  <span class="stat err"><b id="cnt-over23">0</b>≥23 CPS (reject risk)</span>
+  <span class="stat warn"><b id="cnt-over17">0</b>17–23 CPS (band)</span>
+  <span class="stat ok"><b id="cnt-ok">0</b>≤17 CPS</span>
+  <span class="stat"><b id="cnt-total">0</b>total segments</span>
+  <div class="filter-btns">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('err',this)">≥23 CPS</button>
+    <button class="filter-btn" onclick="setFilter('changed',this)">Changed</button>
+  </div>
+</div>
+
+<div class="progress-wrap" id="progress-wrap">
+  <div class="progress-bar-outer"><div class="progress-bar-inner" id="progress-bar"></div></div>
+  <div class="progress-label" id="progress-label">Preparing…</div>
+</div>
+
+<div style="overflow-x:auto">
+<table id="results-table" style="display:none">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Timecode</th>
+      <th>CPS / CPL</th>
+      <th>Original MT</th>
+      <th>Post-edited</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+</div>
+
+<div class="pager" id="pager" style="display:none">
+  <button id="btn-prev" onclick="prevPage()">← Prev</button>
+  <span id="pager-info">—</span>
+  <button id="btn-next" onclick="nextPage()">Next →</button>
+</div>
+
+<script>
+let segments=[];    // raw parsed from server
+let results={};     // {id: corrected_text}
+let filter='all';
+let page=1;
+const PER_PAGE=50;
+
+// ── File loading ──────────────────────────────────────────────────────────────
+
+function onDrop(ev){
+  ev.preventDefault();
+  document.getElementById('drop-area').classList.remove('drag-over');
+  const f=ev.dataTransfer.files[0];
+  if(f) loadFile(f);
+}
+function onFileSelect(inp){if(inp.files[0]) loadFile(inp.files[0]);}
+
+function loadFile(file){
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    const arr=new Uint8Array(ev.target.result);
+    let bin=''; for(let i=0;i<arr.length;i++) bin+=String.fromCharCode(arr[i]);
+    const b64=btoa(bin);
+    const resp=await fetch('/subtitle/parse',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:b64,filename:file.name})});
+    const d=await resp.json();
+    if(d.error){toast('Parse error: '+d.error,'err');return;}
+    segments=d.segments;
+    // Init results with original text
+    segments.forEach(s=>results[s.id]=s.text);
+    showCpsBar(d);
+    document.getElementById('upload-zone').style.display='none';
+    document.getElementById('toolbar').style.display='flex';
+    document.getElementById('cps-bar').style.display='flex';
+    document.getElementById('file-label').textContent=file.name+' — '+d.total+' segments';
+    document.getElementById('hd-status').textContent=d.total+' segs · '+d.over23+' ≥23 CPS';
+    document.getElementById('hd-status').className='badge '+(d.over23>0?'err':d.over17>0?'warn':'ok');
+    renderTable();
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showCpsBar(d){
+  const ok=d.total-d.over23-d.over17;
+  document.getElementById('cnt-over23').textContent=d.over23;
+  document.getElementById('cnt-over17').textContent=d.over17;
+  document.getElementById('cnt-ok').textContent=ok;
+  document.getElementById('cnt-total').textContent=d.total;
+}
+
+// ── CPS-only check ────────────────────────────────────────────────────────────
+
+function runCpsOnly(){
+  renderTable();
+  toast('CPS analysis complete — see table below','ok');
+}
+
+// ── Post-editing ──────────────────────────────────────────────────────────────
+
+async function runPostedit(){
+  const key=document.getElementById('api-key').value.trim();
+  const lang=document.getElementById('lang-sel').value;
+  if(!key){toast('API key required','err');return;}
+  if(!segments.length){toast('No file loaded','err');return;}
+
+  document.getElementById('run-btn').disabled=true;
+  document.getElementById('progress-wrap').style.display='block';
+
+  const resp=await fetch('/subtitle/run',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({api_key:key,lang,segments:segments.map(s=>({
+      id:s.id,start:s.start,end:s.end,text:s.text
+    }))})});
+  const d=await resp.json();
+
+  document.getElementById('progress-wrap').style.display='none';
+  document.getElementById('run-btn').disabled=false;
+
+  if(d.error){toast('Error: '+d.error,'err');return;}
+
+  // Apply results
+  (d.results||[]).forEach(r=>{
+    results[r.id]=r.corrected;
+  });
+
+  const changed=(d.results||[]).filter(r=>r.changed).length;
+  document.getElementById('export-btn').style.display='inline-block';
+  document.getElementById('hd-status').textContent=changed+' segments changed';
+  toast(`Post-editing complete — ${changed} segments changed`,'ok');
+  renderTable();
+}
+
+function setProgress(pct,label){
+  document.getElementById('progress-bar').style.width=pct+'%';
+  document.getElementById('progress-label').textContent=label;
+}
+
+// ── Table rendering ───────────────────────────────────────────────────────────
+
+function renderTable(){
+  const tbody=document.getElementById('tbody');
+  tbody.innerHTML='';
+
+  let visible=segments;
+  if(filter==='err') visible=segments.filter(s=>s.cps_status==='error');
+  if(filter==='changed') visible=segments.filter(s=>results[s.id]!==s.text);
+
+  // Pagination
+  const total=visible.length;
+  const pages=Math.max(1,Math.ceil(total/PER_PAGE));
+  if(page>pages) page=1;
+  const slice=visible.slice((page-1)*PER_PAGE, page*PER_PAGE);
+
+  document.getElementById('pager-info').textContent=`Page ${page} of ${pages} (${total} segments)`;
+  document.getElementById('btn-prev').disabled=page<=1;
+  document.getElementById('btn-next').disabled=page>=pages;
+  document.getElementById('pager').style.display='flex';
+  document.getElementById('results-table').style.display='table';
+
+  slice.forEach(seg=>{
+    const corrected=results[seg.id]||seg.text;
+    const changed=corrected!==seg.text;
+    const cpsClass=seg.cps_status==='error'?'cps-err':seg.cps_status==='warning'?'cps-warn':'cps-ok';
+    const rowClass=changed?'changed':seg.cps_status;
+
+    const tr=document.createElement('tr');
+    tr.className=rowClass;
+    tr.id='row-'+seg.id;
+    tr.innerHTML=`
+      <td style="color:var(--fg2)">${seg.id}</td>
+      <td class="time-cell">${seg.start}<br>${seg.end}<br><span style="font-size:10px">${seg.duration}s</span></td>
+      <td><span class="cps-pill ${cpsClass}">${seg.cps} CPS</span><br><span style="font-size:11px;color:var(--fg2)">CPL ${seg.cpl}</span></td>
+      <td class="text-cell">${esc(seg.text)}</td>
+      <td class="changed-cell" id="corr-${seg.id}">${changed?esc(corrected):''}</td>
+      <td class="act-cell">
+        <button onclick="editSeg(${seg.id},'${esc2(corrected)}')">Edit</button>
+        ${changed?`<button class="danger" onclick="revertSeg(${seg.id})">Revert</button>`:''}
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function editSeg(id, current){
+  const actCell=document.querySelector(`#row-${id} .act-cell`);
+  const corrCell=document.getElementById('corr-'+id);
+  if(!actCell) return;
+  actCell.innerHTML=`
+    <textarea class="inline-edit" id="edit-${id}" rows="3">${esc(current)}</textarea>
+    <button class="success" onclick="saveSeg(${id})" style="margin-top:4px">Save</button>
+    <button onclick="renderTable()" style="margin-top:4px">Cancel</button>`;
+  document.getElementById('edit-'+id).focus();
+}
+
+function saveSeg(id){
+  const val=document.getElementById('edit-'+id)?.value;
+  if(val===undefined) return;
+  results[id]=val;
+  renderTable();
+  toast('Saved','ok');
+}
+
+function revertSeg(id){
+  const orig=segments.find(s=>s.id===id);
+  if(orig) results[id]=orig.text;
+  renderTable();
+}
+
+function setFilter(f, btn){
+  filter=f; page=1;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+function prevPage(){if(page>1){page--;renderTable();}}
+function nextPage(){page++;renderTable();}
+
+// ── SRT export ────────────────────────────────────────────────────────────────
+
+function exportSrt(){
+  let srt='';
+  segments.forEach((seg,i)=>{
+    const text=results[seg.id]||seg.text;
+    srt+=`${seg.id}\n${seg.start} --> ${seg.end}\n${text}\n\n`;
+  });
+  const blob=new Blob([srt],{type:'text/plain;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='postedit_'+new Date().toISOString().slice(0,10)+'.srt';
+  a.click();
+  toast('SRT exported','ok');
+}
+
+function resetAll(){
+  segments=[];results={};filter='all';page=1;
+  document.getElementById('upload-zone').style.display='block';
+  document.getElementById('toolbar').style.display='none';
+  document.getElementById('cps-bar').style.display='none';
+  document.getElementById('results-table').style.display='none';
+  document.getElementById('pager').style.display='none';
+  document.getElementById('progress-wrap').style.display='none';
+  document.getElementById('hd-status').textContent='No file loaded';
+  document.getElementById('hd-status').className='badge';
+  document.getElementById('file-input').value='';
+  document.getElementById('export-btn').style.display='none';
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc2(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');}
+function toast(msg,type='ok'){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');
+  t.className='toast '+(type==='err'?'err':'ok');
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},2500);
+}
+</script>
+</body>
+</html>

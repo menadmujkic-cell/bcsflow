@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — TM Editor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a1a;--bg2:#242424;--bd:#333;--fg:#e8e8e8;--fg2:#999;
+  --acc:#4a9eff;--grn:#4caf7d;--red:#e05c5c;--ylw:#f0c040;
+  --r:6px;--mono:'SF Mono','Cascadia Code','Consolas',monospace
+}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh}
+header{background:var(--bg2);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:16px}
+header h1{font-size:16px;font-weight:600}
+header a{color:var(--acc);font-size:13px;text-decoration:none}
+header a:hover{text-decoration:underline}
+.tag{background:var(--bd);color:var(--fg2);border-radius:4px;padding:2px 8px;font-size:12px}
+
+.toolbar{display:flex;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+select,input[type=text]{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 10px;font-size:13px;outline:none}
+select:focus,input[type=text]:focus{border-color:var(--acc)}
+input[type=text]{width:220px}
+button{background:var(--bg2);border:1px solid var(--bd);color:var(--fg);border-radius:var(--r);padding:6px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+button:hover{background:var(--bd)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary:hover{opacity:0.9}
+button.danger{border-color:var(--red);color:var(--red)}
+button.danger:hover{background:var(--red);color:#fff}
+button.success{border-color:var(--grn);color:var(--grn)}
+button.success:hover{background:var(--grn);color:#fff}
+.sep{width:1px;height:24px;background:var(--bd)}
+
+.replace-panel{padding:12px 20px;border-bottom:1px solid var(--bd);background:var(--bg2);display:none}
+.replace-panel.open{display:block}
+.replace-panel h3{font-size:13px;font-weight:600;margin-bottom:10px;color:var(--fg2)}
+.replace-row{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.replace-row label{width:60px;font-size:12px;color:var(--fg2)}
+.replace-row input{flex:1;max-width:400px}
+.replace-row .note{font-size:12px;color:var(--fg2)}
+#replace-preview{margin-top:8px;font-size:12px;color:var(--ylw)}
+
+.stats-bar{padding:8px 20px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--fg2);display:flex;gap:20px}
+.stats-bar span b{color:var(--fg)}
+
+table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;background:var(--bg2);z-index:10}
+th{padding:10px 12px;text-align:left;font-size:12px;font-weight:600;color:var(--fg2);border-bottom:1px solid var(--bd)}
+th:first-child{width:40px;text-align:center}
+th:last-child{width:90px}
+td{padding:8px 12px;border-bottom:1px solid var(--bd);vertical-align:top}
+tr:hover td{background:rgba(255,255,255,0.03)}
+tr.editing td{background:rgba(74,158,255,0.06)}
+.src-cell{font-size:13px;color:var(--fg2);max-width:320px}
+.tgt-cell{font-size:13px}
+.tgt-cell.changed{color:var(--ylw)}
+.act-cell{display:flex;gap:4px;justify-content:flex-end}
+.act-cell button{padding:3px 8px;font-size:11px}
+.inline-edit{width:100%;background:var(--bg);border:1px solid var(--acc);color:var(--fg);border-radius:4px;padding:4px 6px;font-size:13px;font-family:inherit;resize:vertical;min-height:32px}
+.inline-edit:focus{outline:none}
+
+.pager{display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--bd)}
+.pager span{color:var(--fg2);font-size:13px}
+
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:999;transition:opacity 0.3s}
+.toast.ok{border-color:var(--grn);color:var(--grn)}
+.toast.err{border-color:var(--red);color:var(--red)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BCSFlow — TM Editor</h1>
+  <span class="tag" id="hd-stats">loading…</span>
+  <a href="/">← Back to BCSFlow</a>
+</header>
+
+<div class="toolbar">
+  <select id="sel-lang" onchange="reload()">
+    <option value="bs">bs-BA</option>
+    <option value="hr">hr-HR</option>
+  </select>
+  <select id="sel-reg" onchange="reload()">
+    <option value="vi">Vi register</option>
+    <option value="ti">Ti register</option>
+  </select>
+  <div class="sep"></div>
+  <input type="text" id="search" placeholder="Search source or target…" oninput="debounceSearch()">
+  <button onclick="clearSearch()">✕ Clear</button>
+  <div class="sep"></div>
+  <button onclick="toggleReplace()">⇄ Find &amp; Replace</button>
+  <div class="sep"></div>
+  <button class="success" onclick="addNew()">+ Add Entry</button>
+  <button onclick="document.getElementById('import-file').click()">&#x2B06; Import JSON</button>
+  <input type="file" id="import-file" accept=".json" style="display:none" onchange="importJson(this)">
+  <button onclick="document.getElementById('import-tmx').click()" style="border-color:#D97D10;color:#D97D10">&#x2B06; Import TMX (Trados)</button>
+  <input type="file" id="import-tmx" accept=".tmx,.TMX" style="display:none" onchange="importTmx(this)">
+</div>
+
+<div class="replace-panel" id="replace-panel">
+  <h3>Bulk Find &amp; Replace in Target Strings</h3>
+  <div class="replace-row">
+    <label>Find</label>
+    <input type="text" id="rp-find" placeholder="Text to find in targets…" oninput="previewReplace()">
+  </div>
+  <div class="replace-row">
+    <label>Replace</label>
+    <input type="text" id="rp-replace" placeholder="Replace with (leave empty to delete)…" oninput="previewReplace()">
+  </div>
+  <div id="replace-preview"></div>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button class="primary" onclick="doReplace()">Replace All</button>
+    <button onclick="toggleReplace()">Cancel</button>
+    <span class="replace-row note" style="margin-left:auto">Applies to current language + register selection</span>
+  </div>
+</div>
+
+<div class="stats-bar">
+  <span>Showing <b id="st-showing">—</b> entries</span>
+  <span>Total <b id="st-total">—</b></span>
+  <span>Page <b id="st-page">—</b> of <b id="st-pages">—</b></span>
+</div>
+
+<div style="overflow-x:auto">
+<table>
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Source (EN)</th>
+      <th>Target</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+</div>
+
+<div class="pager">
+  <button id="btn-prev" onclick="prevPage()">← Prev</button>
+  <span id="pager-info">—</span>
+  <button id="btn-next" onclick="nextPage()">Next →</button>
+</div>
+
+<script>
+let state={lang:'bs',reg:'vi',page:1,search:'',total:0,pages:1};
+let searchTimer=null;
+let editingRow=null;
+
+async function api(path,opts={}){
+  const r=await fetch(path,opts);
+  return r.json();
+}
+
+async function reload(){
+  state.lang=document.getElementById('sel-lang').value;
+  state.reg=document.getElementById('sel-reg').value;
+  state.page=1;
+  await loadPage();
+}
+
+async function loadPage(){
+  const qs=new URLSearchParams({
+    lang:state.lang,register:state.reg,
+    page:state.page,q:state.search
+  });
+  const d=await api('/tm/browse?'+qs);
+  state.total=d.total;
+  state.pages=d.pages;
+
+  document.getElementById('st-showing').textContent=d.entries.length;
+  document.getElementById('st-total').textContent=d.total;
+  document.getElementById('st-page').textContent=d.page;
+  document.getElementById('st-pages').textContent=d.pages;
+  document.getElementById('pager-info').textContent=`Page ${d.page} of ${d.pages}`;
+  document.getElementById('btn-prev').disabled=d.page<=1;
+  document.getElementById('btn-next').disabled=d.page>=d.pages;
+
+  const start=(d.page-1)*d.per_page;
+  const tbody=document.getElementById('tbody');
+  tbody.innerHTML='';
+  d.entries.forEach((e,i)=>{
+    const tr=document.createElement('tr');
+    tr.id='row-'+i;
+    tr.innerHTML=`
+      <td style="text-align:center;color:var(--fg2);font-size:12px">${start+i+1}</td>
+      <td class="src-cell">${esc(e.src)}</td>
+      <td class="tgt-cell" id="tgt-${i}">${esc(e.tgt)}</td>
+      <td class="act-cell">
+        <button onclick="editRow(${i},'${esc2(e.src)}','${esc2(e.tgt)}')">Edit</button>
+        <button class="danger" onclick="deleteEntry('${esc2(e.src)}')">✕</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Update header stats
+  const stats=await api('/tm/stats');
+  const s=stats[state.lang]||{total:0};
+  document.getElementById('hd-stats').textContent=`${state.lang.toUpperCase()}: ${s.total} strings`;
+}
+
+function editRow(i,src,tgt){
+  if(editingRow!==null) cancelEdit(editingRow);
+  editingRow=i;
+  const row=document.getElementById('row-'+i);
+  row.classList.add('editing');
+  const tgtCell=document.getElementById('tgt-'+i);
+  tgtCell.innerHTML=`<textarea class="inline-edit" id="edit-tgt-${i}" rows="2">${esc(tgt)}</textarea>`;
+  const actCell=row.querySelector('.act-cell');
+  actCell.innerHTML=`
+    <button class="success" onclick="saveEdit(${i},'${esc2(src)}')">Save</button>
+    <button onclick="cancelEdit(${i})">Cancel</button>`;
+  document.getElementById('edit-tgt-'+i).focus();
+  document.getElementById('edit-tgt-'+i).addEventListener('keydown',ev=>{
+    if(ev.ctrlKey&&ev.key==='Enter'){ev.preventDefault();saveEdit(i,src);}
+    if(ev.key==='Escape') cancelEdit(i);
+  });
+}
+
+function cancelEdit(i){
+  editingRow=null;
+  loadPage();
+}
+
+async function saveEdit(i,src){
+  const newTgt=document.getElementById('edit-tgt-'+i).value.trim();
+  if(!newTgt){toast('Target cannot be empty','err');return;}
+  const d=await api('/tm/edit',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({source:src,new_target:newTgt,register:state.reg,lang:state.lang})
+  });
+  if(d.saved){
+    editingRow=null;
+    toast('Saved','ok');
+    loadPage();
+  } else {
+    toast('Save failed: '+(d.error||'unknown'),'err');
+  }
+}
+
+async function deleteEntry(src){
+  if(!confirm('Delete this TM entry?\n\n'+src)) return;
+  const d=await api('/tm/delete',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({source:src,register:state.reg,lang:state.lang})
+  });
+  if(d.deleted){toast('Deleted','ok');loadPage();}
+  else toast('Not found','err');
+}
+
+function importTmx(input){
+  const file=input.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const arr=new Uint8Array(ev.target.result);
+    let bin=''; for(let i=0;i<arr.length;i++) bin+=String.fromCharCode(arr[i]);
+    const b64=btoa(bin);
+    if(!confirm('Import '+file.name+' into '+state.lang+' / '+state.reg+' register?\n\nDuplicates will be overwritten with the TMX version.')) return;
+    toast('Importing…','ok');
+    api('/tm/import-tmx',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:b64,lang:state.lang,register:state.reg})})
+    .then(d=>{
+      if(d.error){toast('Import error: '+d.error,'err');return;}
+      const msg='Imported '+d.imported+' pairs ('+d.added+' new, '+d.updated+' updated)\n'
+        +'Skipped: '+d.skipped_identical+' identical, '+d.skipped_no_match+' no lang match\n'
+        +'Total TUs in file: '+d.total_tus;
+      alert(msg);
+      toast('Imported '+d.imported+' entries','ok');
+      loadPage();
+    }).catch(e=>toast('Import failed: '+e,'err'));
+  };
+  reader.readAsArrayBuffer(file);
+  input.value='';
+}
+
+function importJson(input){
+  const file=input.files[0];
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    let data;
+    try{ data=JSON.parse(ev.target.result); }
+    catch(e){ toast('Invalid JSON: '+e.message,'err'); return; }
+
+    // Accept three formats:
+    // 1. Flat object: {"source": "target", ...}
+    // 2. Register object: {"vi": {"source": "target"}, "ti": {...}}
+    // 3. Full TM: {"ti": {...}, "vi": {...}, "meta": {...}}
+
+    let entries={};
+
+    if(data.ti||data.vi){
+      // Format 2 or 3 — extract the current register
+      entries=data[state.reg]||{};
+    } else {
+      // Format 1 — flat object, use as-is
+      entries=data;
+    }
+
+    // Filter out non-string values
+    const pairs=Object.entries(entries).filter(([k,v])=>
+      typeof k==='string' && typeof v==='string' && k.trim() && v.trim()
+    );
+
+    if(!pairs.length){
+      toast('No valid string pairs found in file','err');
+      return;
+    }
+
+    if(!confirm(`Import ${pairs.length} entries into ${state.lang} / ${state.reg} register?\n\nExisting entries with matching source strings will be overwritten.`)) return;
+
+    // Send as bulk import
+    const entries_obj={};
+    pairs.forEach(([k,v])=>{ entries_obj[k]=v; });
+
+    api('/tm/bulk',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({entries:entries_obj,register:state.reg,lang:state.lang})
+    }).then(d=>{
+      toast(`Imported ${d.imported} entries`,'ok');
+      loadPage();
+    }).catch(e=>toast('Import failed: '+e,'err'));
+  };
+  reader.readAsText(file,'utf-8');
+  input.value='';
+}
+
+function addNew(){
+  const src=prompt('Source (English):');
+  if(!src) return;
+  const tgt=prompt('Target ('+state.lang+'):');
+  if(!tgt) return;
+  api('/tm/approve',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({source:src.trim(),target:tgt.trim(),register:state.reg,lang:state.lang})
+  }).then(d=>{
+    if(d.saved){toast('Added','ok');loadPage();}
+    else toast('Error: '+(d.error||'unknown'),'err');
+  });
+}
+
+function toggleReplace(){
+  const p=document.getElementById('replace-panel');
+  p.classList.toggle('open');
+  if(p.classList.contains('open')) document.getElementById('rp-find').focus();
+}
+
+async function previewReplace(){
+  const find=document.getElementById('rp-find').value;
+  const replace=document.getElementById('rp-replace').value;
+  const prev=document.getElementById('replace-preview');
+  if(!find){prev.textContent='';return;}
+  // Count matches in current page
+  const rows=document.querySelectorAll('.tgt-cell');
+  let count=0;
+  rows.forEach(r=>{if(r.textContent.includes(find))count++;});
+  prev.textContent=`~${count} matches visible on this page (full replace will scan all ${state.total} entries)`;
+}
+
+async function doReplace(){
+  const find=document.getElementById('rp-find').value;
+  const replace=document.getElementById('rp-replace').value;
+  if(!find){toast('Find text required','err');return;}
+  const msg=replace?
+    `Replace all occurrences of:\n"${find}"\nwith:\n"${replace}"\n\nThis cannot be undone. Continue?`:
+    `Delete all occurrences of:\n"${find}"\nfrom all targets?\n\nThis cannot be undone. Continue?`;
+  if(!confirm(msg)) return;
+  const d=await api('/tm/replace',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({old:find,new:replace,lang:state.lang,register:state.reg})
+  });
+  if(d.changed!==undefined){
+    toast(`Replaced in ${d.changed} entries`,'ok');
+    toggleReplace();
+    document.getElementById('rp-find').value='';
+    document.getElementById('rp-replace').value='';
+    document.getElementById('replace-preview').textContent='';
+    loadPage();
+  } else {
+    toast('Error: '+(d.error||'unknown'),'err');
+  }
+}
+
+function debounceSearch(){
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>{
+    state.search=document.getElementById('search').value;
+    state.page=1;
+    loadPage();
+  },300);
+}
+
+function clearSearch(){
+  document.getElementById('search').value='';
+  state.search='';
+  state.page=1;
+  loadPage();
+}
+
+function prevPage(){if(state.page>1){state.page--;loadPage();}}
+function nextPage(){if(state.page<state.pages){state.page++;loadPage();}}
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function esc2(s){
+  return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n');
+}
+
+function toast(msg,type='ok'){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div');
+  t.className='toast '+(type==='err'?'err':'ok');
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300);},2500);
+}
+
+// Init
+loadPage();
+</script>
+</body>
+</html>

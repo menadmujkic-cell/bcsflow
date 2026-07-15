@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1C1C1A;--sf:#252523;--bd:rgba(255,255,255,.08);--bds:rgba(255,255,255,.14);
+  --tx:#EDECEA;--mu:#9A9996;--fa:#505050;
+  --ac:#1D9E75;--ad:#25C48F;--al:#0A2E1E;--ah:#0F3D28;
+  --dn:#D94040;--wn:#D97D10;--wl:#2E1A00;
+  --sb:#161615;
+  --r:7px;--rl:10px;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+#prog{height:2px;background:var(--ac);width:0;position:fixed;top:0;left:0;z-index:200;border-radius:1px;transition:width .3s}
+
+/* ── Top bar ─────────────────────────────────────────────── */
+.topbar{height:50px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 20px;gap:16px;flex-shrink:0;position:sticky;top:0;z-index:100}
+.logo{font-size:16px;font-weight:700;letter-spacing:-.02em;color:var(--tx)}
+.logo em{color:var(--ac);font-style:normal}
+.logo-sub{font-size:11px;font-weight:400;color:var(--mu);margin-left:2px;letter-spacing:0}
+.topbar-tools{display:flex;gap:6px;margin-left:auto}
+.tool-btn{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r);border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer;font-size:12px;font-weight:500;transition:all .15s;white-space:nowrap}
+.tool-btn:hover{background:var(--bg);color:var(--tx);border-color:var(--bds)}
+.tool-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
+.tm-chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:var(--r);background:var(--al);color:var(--ad);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--ah);transition:background .15s}
+.tm-chip:hover{background:var(--ah)}
+
+/* ── Main layout ─────────────────────────────────────────── */
+.layout{display:flex;flex:1;min-height:0;overflow:hidden}
+
+/* ── Sidebar ─────────────────────────────────────────────── */
+.sidebar{width:220px;flex-shrink:0;background:var(--sb);border-right:1px solid var(--bd);display:flex;flex-direction:column;overflow-y:auto;padding:16px 14px 24px}
+.sb-section{margin-bottom:20px}
+.sb-label{font-size:10px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;padding:0 2px}
+.sb-pills{display:flex;flex-direction:column;gap:3px}
+.sb-pill{display:flex;align-items:center;padding:7px 10px;border-radius:var(--r);border:none;background:transparent;color:var(--mu);cursor:pointer;font-size:13px;text-align:left;transition:all .12s;width:100%}
+.sb-pill:hover{background:var(--bd);color:var(--tx)}
+.sb-pill.active{background:var(--al);color:var(--ad);font-weight:500}
+.sb-pill.dim{opacity:.35;cursor:default}
+.sb-pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px;flex-shrink:0}
+.sb-select{width:100%;padding:7px 10px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sf);color:var(--tx);font-size:13px;cursor:pointer}
+.sb-select:focus{outline:none;border-color:var(--ac)}
+
+/* API key */
+.api-field{display:flex;flex-direction:column;gap:4px}
+.api-field label{font-size:11px;color:var(--mu)}
+.api-field input{padding:7px 10px;border:1px solid var(--bds);border-radius:var(--r);background:var(--sf);color:var(--tx);font-size:13px;width:100%}
+.api-field input:focus{outline:none;border-color:var(--ac)}
+
+/* Pause btn in sidebar */
+.pause-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 10px;border-radius:var(--r);border:1px solid var(--bd);background:transparent;color:var(--mu);cursor:pointer;font-size:12px;font-weight:500;transition:all .15s;margin-top:4px}
+.pause-btn:hover{background:var(--bd);color:var(--tx)}
+.pause-btn.active{background:var(--wl);border-color:var(--wn);color:var(--wn)}
+
+/* ── Workspace ───────────────────────────────────────────── */
+.workspace{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+
+/* Reference bar */
+.ref-bar{border-bottom:1px solid var(--bd);background:var(--sf)}
+.ref-toggle{display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;font-size:12px;color:var(--mu);user-select:none}
+.ref-toggle:hover{color:var(--tx)}
+.ref-toggle .ref-icon{font-size:14px}
+.ref-toggle .ref-chevron{margin-left:auto;transition:transform .2s;font-size:10px;opacity:.5}
+.ref-toggle .ref-chevron.open{transform:rotate(180deg)}
+.ref-body{display:none;padding:0 16px 12px;border-top:1px solid var(--bd)}
+.ref-body.open{display:block}
+.ref-body textarea{width:100%;min-height:100px;resize:vertical;font-family:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--bd);border-radius:var(--r);background:var(--bg);color:var(--tx);margin-top:10px}
+.ref-body textarea:focus{outline:none;border-color:var(--ac)}
+.ref-actions{display:flex;gap:6px;margin-top:8px;align-items:center}
+.ref-btn{padding:5px 12px;border:1px solid var(--bds);border-radius:var(--r);background:transparent;color:var(--mu);cursor:pointer;font-size:12px;transition:all .15s}
+.ref-btn:hover{background:var(--bg);color:var(--tx)}
+.ref-count{font-size:11px;color:var(--fa);margin-left:auto}
+
+/* Editor area */
+.editor-area{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+
+/* Input zone */
+.input-zone{border-bottom:1px solid var(--bd)}
+.input-zone textarea{width:100%;border:none;outline:none;resize:none;font-size:14px;line-height:1.7;padding:14px 16px;background:var(--sf);color:var(--tx);font-family:inherit;min-height:160px}
+.input-zone textarea::placeholder{color:var(--fa)}
+.input-footer{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--sb);border-top:1px solid var(--bd)}
+.input-count{font-size:12px;color:var(--fa)}
+.upload-zone{display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px dashed var(--bds);border-radius:var(--r);cursor:pointer;font-size:12px;color:var(--mu);transition:all .15s;margin-left:auto}
+.upload-zone:hover,.upload-zone.drag{background:var(--al);border-color:var(--ac);color:var(--ac)}
+
+/* Output list */
+.out-list{flex:1;overflow-y:auto;background:var(--sf)}
+.out-empty{padding:32px 20px;color:var(--fa);font-size:13px;text-align:center}
+
+/* Segment table */
+.seg-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.seg-table colgroup col:first-child{width:32px}
+.seg-table colgroup col:nth-child(2){width:46%}
+.seg-table colgroup col:nth-child(3){width:46%}
+.seg-table colgroup col:last-child{width:100px}
+.seg-head th{font-size:10px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.07em;padding:7px 12px;background:var(--sb);border-bottom:1px solid var(--bds);text-align:left;position:sticky;top:0;z-index:5}
+.seg-num{font-size:11px;color:var(--fa);padding:10px 4px 10px 10px;vertical-align:top;border-bottom:1px solid var(--bd)}
+.seg-src{padding:10px 14px;font-size:13px;line-height:1.65;word-break:break-word;color:var(--mu);border-right:1px solid var(--bds);border-bottom:1px solid var(--bd);vertical-align:top;background:var(--sb)}
+.seg-tgt{padding:10px 14px;font-size:13px;line-height:1.65;word-break:break-word;border-bottom:1px solid var(--bd);vertical-align:top;border-left:3px solid transparent;position:relative;transition:border-color .2s}
+.seg-tgt.tm-hit{color:var(--ad)}
+.seg-tgt.flagged{color:var(--wn)}
+.seg-tgt.ph-err{color:var(--dn)}
+.seg-tgt textarea.inline-edit{width:100%;border:none;outline:none;resize:none;font-size:13px;line-height:1.65;background:transparent;color:var(--tx);font-family:inherit;padding:0;min-height:40px}
+.seg-row{transition:background .1s}
+.seg-row:hover .seg-src{filter:brightness(.98)}
+.seg-row.active .seg-src{background:#EDF4FB}
+.seg-row.active .seg-tgt{background:#F2FAF6}
+@media(prefers-color-scheme:dark){
+  .seg-row.active .seg-src{background:#0D2435}
+  .seg-row.active .seg-tgt{background:#041E14}
+}
+.seg-row.approved .seg-tgt{border-left-color:var(--ac)}
+.seg-row.flagged-row .seg-tgt{border-left-color:var(--wn)}
+.seg-row.error-row .seg-tgt{border-left-color:var(--dn)}
+.seg-actions{padding:7px 8px;vertical-align:top;border-bottom:1px solid var(--bd)}
+.btn-approve{display:block;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid var(--ac);background:transparent;color:var(--ac);cursor:pointer;transition:all .15s;margin-bottom:3px;width:100%;white-space:nowrap}
+.btn-approve:hover{background:var(--al)}
+.btn-approve.saved{background:var(--al);border-color:var(--ad);color:var(--ad);cursor:default}
+.btn-edit{display:block;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid var(--bds);background:transparent;color:var(--mu);cursor:pointer;transition:all .15s;width:100%;white-space:nowrap;margin-bottom:3px}
+.btn-edit:hover{border-color:var(--tx);color:var(--tx)}
+.btn-retry{display:block;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid var(--bds);background:transparent;color:var(--mu);cursor:pointer;transition:all .15s;width:100%;white-space:nowrap}
+.btn-retry:hover{border-color:var(--wn);color:var(--wn)}
+.tm-label{font-size:10px;padding:1px 5px;border-radius:6px;background:var(--al);color:var(--ad);margin-left:5px;font-weight:500}
+
+/* Result stats bar */
+.stats-bar{display:none;padding:8px 16px;background:var(--sb);border-top:1px solid var(--bd);font-size:12px;align-items:center;gap:10px;flex-wrap:wrap}
+.stats-bar .badge{font-size:11px;padding:2px 8px;border-radius:8px;font-weight:500}
+.bp{background:var(--al);color:var(--ad)}.bt{background:var(--bd);color:var(--mu)}.bf{background:var(--wl);color:#7D5000}.be{background:#FDEDEC;color:var(--dn)}
+.stats-bar .legend{font-size:11px;color:var(--fa);margin-left:auto}
+
+/* Action bar */
+.action-bar{padding:12px 16px;background:var(--sf);border-top:1px solid var(--bds);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.translate-btn{display:flex;align-items:center;gap:8px;padding:9px 22px;background:var(--ac);color:#fff;border:none;border-radius:var(--r);font-size:14px;font-weight:600;cursor:pointer;transition:background .15s;flex-shrink:0}
+.translate-btn:hover:not(:disabled){background:var(--ad)}
+.translate-btn:disabled{opacity:.45;cursor:not-allowed}
+.action-sep{width:1px;height:24px;background:var(--bd);margin:0 4px}
+.dl-btn{display:flex;align-items:center;gap:5px;padding:8px 12px;border:1px solid var(--bds);border-radius:var(--r);background:transparent;color:var(--mu);cursor:pointer;font-size:12px;font-weight:500;transition:all .15s}
+.dl-btn:hover:not(:disabled){background:var(--bg);color:var(--tx)}
+.dl-btn:disabled{opacity:.35;cursor:not-allowed}
+.action-right{display:flex;align-items:center;gap:6px;margin-left:auto}
+.icon-btn{display:flex;align-items:center;padding:7px;border-radius:var(--r);border:1px solid var(--bd);background:transparent;color:var(--fa);cursor:pointer;transition:all .15s}
+.icon-btn:hover:not(:disabled){background:var(--bg);color:var(--tx)}
+.icon-btn:disabled{opacity:.35;cursor:not-allowed}
+.icon-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
+
+
+.btn-copy{display:block;font-size:11px;padding:4px 8px;border-radius:5px;border:1px solid var(--bds);background:transparent;color:var(--fa);cursor:pointer;transition:all .15s;width:100%;white-space:nowrap;margin-bottom:3px}
+.btn-copy:hover{border-color:var(--ac);color:var(--ac)}
+.btn-copy.copied{border-color:var(--ac);color:var(--ac);background:var(--al)}
+
+/* Spinner */
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+
+
+/* Confidence indicator */
+.conf-badge{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;margin-left:4px;vertical-align:middle;letter-spacing:.02em}
+.conf-high{background:#0A2E1E;color:#25C48F}
+.conf-med{background:#2E1E00;color:#D9A230}
+.conf-low{background:#2E0A0A;color:#D94040}
+.conf-tm{background:#0A2E1E;color:#25C48F;opacity:.7}
+
+/* Auto-rule suggestion toast */
+.rule-toast{position:fixed;bottom:60px;right:20px;background:var(--sf);border:1px solid var(--wn);border-radius:var(--rl);padding:14px 16px;font-size:13px;z-index:1000;max-width:380px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.rule-toast h4{color:var(--wn);font-size:12px;font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}
+.rule-toast p{color:var(--tx);margin-bottom:10px;line-height:1.5}
+.rule-toast .rt-btns{display:flex;gap:6px}
+.rule-toast .rt-btn{padding:5px 12px;border-radius:var(--r);border:1px solid var(--bds);background:transparent;color:var(--mu);cursor:pointer;font-size:12px}
+.rule-toast .rt-btn.primary{background:var(--wn);border-color:var(--wn);color:#fff}
+.rule-toast .rt-btn:hover{filter:brightness(1.1)}
+
+/* Glossary panel */
+.glossary-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;align-items:center;justify-content:center}
+.glossary-overlay.open{display:flex}
+.glossary-modal{background:var(--sf);border:1px solid var(--bds);border-radius:var(--rl);width:90%;max-width:860px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.gm-header{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--bd);gap:10px}
+.gm-header h2{font-size:15px;font-weight:600;flex:1}
+.gm-close{background:none;border:none;color:var(--mu);cursor:pointer;font-size:20px;padding:0 4px;line-height:1}
+.gm-close:hover{color:var(--tx)}
+.gm-body{flex:1;overflow:hidden;display:flex;flex-direction:column;padding:16px}
+.gm-input-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.gm-textarea{flex:1;min-height:100px;background:var(--bg);border:1px solid var(--bds);border-radius:var(--r);color:var(--tx);font-family:inherit;font-size:13px;padding:10px;resize:vertical}
+.gm-textarea:focus{outline:none;border-color:var(--ac)}
+.gm-btn{padding:8px 16px;border-radius:var(--r);border:1px solid var(--bds);background:transparent;color:var(--mu);cursor:pointer;font-size:13px;transition:all .15s;white-space:nowrap}
+.gm-btn:hover{background:var(--bd);color:var(--tx)}
+.gm-btn.primary{background:var(--ac);border-color:var(--ac);color:#fff}
+.gm-btn.primary:hover{opacity:.9}
+.gm-btn.success{border-color:var(--ac);color:var(--ac)}
+.gm-btn.success:hover{background:var(--al)}
+.gm-results{flex:1;overflow-y:auto;border:1px solid var(--bd);border-radius:var(--r)}
+.gm-table{width:100%;border-collapse:collapse;font-size:13px}
+.gm-table th{padding:8px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.06em;background:var(--sb);border-bottom:1px solid var(--bds);position:sticky;top:0}
+.gm-table td{padding:8px 12px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.gm-table tr:hover td{background:rgba(255,255,255,.03)}
+.gm-table input.gm-edit{background:transparent;border:none;outline:none;color:var(--tx);font-size:13px;width:100%;font-family:inherit}
+.gm-table input.gm-edit:focus{background:var(--bg);border-radius:4px;padding:2px 4px}
+.gm-status{font-size:12px;color:var(--fa);padding:8px 0}
+.gm-footer{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--bd);align-items:center;flex-wrap:wrap}
+.gm-footer-info{font-size:12px;color:var(--fa);margin-left:auto}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--sf);border:1px solid var(--bds);border-radius:var(--r);padding:10px 16px;font-size:13px;z-index:999;transition:opacity .3s;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+.te{border-color:var(--dn);color:var(--dn)}.tok{border-color:var(--ac);color:var(--ac)}.twn{border-color:var(--wn);color:var(--wn)}
+
+/* Responsive */
+@media(max-width:700px){
+  .sidebar{width:100%;border-right:none;border-bottom:1px solid var(--bd);flex-direction:row;flex-wrap:wrap;gap:12px;padding:12px}
+  .layout{flex-direction:column}
+  .sb-section{margin-bottom:0;min-width:140px}
+}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="logo">BCS<em>Flow</em><span class="logo-sub">Localization Pipeline</span></div>
+  <div class="topbar-tools">
+    <div class="tm-chip" id="tm-badge" onclick="showTmStats()" title="Translation memory">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      <span id="tm-badge-text">TM: loading…</span>
+    </div>
+    <button class="tool-btn" onclick="exportTmx()" title="Export TM as TMX for Trados">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      TMX
+    </button>
+    <button class="tool-btn" onclick="window.open('/tm-editor','_blank')">
+      <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      TM Editor
+    </button>
+    <button class="tool-btn" onclick="window.open('/qa','_blank')">
+      <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      QA Review
+    </button>
+    <button class="tool-btn" onclick="window.open('/subtitle','_blank')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M8 12h8M8 16h4"/></svg>
+      Subtitles
+    </button>
+    <button class="tool-btn" onclick="window.open('/stats','_blank')">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Stats
+    </button>
+    <button class="tool-btn" onclick="window.open('/batch','_blank')">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Batch
+    </button>
+    <button class="tool-btn" onclick="window.open('/settings','_blank')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      Settings
+    </button>
+    <button class="tool-btn" onclick="toggleGlossaryPanel()" id="glossaryTopBtn">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/><path d="M12 6h4M12 10h4M12 14h4"/></svg>
+      Glossary
+    </button>
+  </div>
+</div>
+
+<!-- Main layout -->
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+
+    <div class="sb-section">
+      <div class="sb-label">Register</div>
+      <div class="sb-pills">
+        <button class="sb-pill" data-g="register" data-v="ti" onclick="setPill(this,'register')">
+          <span class="dot"></span>ti — informal
+        </button>
+        <button class="sb-pill active" data-g="register" data-v="vi" onclick="setPill(this,'register')">
+          <span class="dot"></span>Vi — formal
+        </button>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Language</div>
+      <div class="sb-pills">
+        <button class="sb-pill active" data-g="lang" data-v="bs-BA" onclick="setPill(this,'lang')">
+          <span class="dot"></span>bs-BA
+        </button>
+        <button class="sb-pill" data-g="lang" data-v="hr-HR" onclick="setPill(this,'lang')">
+          <span class="dot"></span>hr-HR
+        </button>
+        <button class="sb-pill dim">
+          <span class="dot"></span>sr-RS
+        </button>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Client</div>
+      <select class="sb-select" id="cs" onchange="onClientChange(this.value)">
+        <option value="vozoplus">VozoPlus</option>
+        <option value="base">Base</option>
+        <option value="gientech">GienTech (hr-HR)</option>
+        <option value="drawing">Drawing Essentials (bs-BA)</option>
+      </select>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Prompt</div>
+      <div class="sb-pills">
+        <button class="sb-pill active" data-g="mode" data-v="slim" onclick="setPill(this,'mode')" title="~930 tokens, faster">
+          <span class="dot"></span>Slim
+        </button>
+        <button class="sb-pill" data-g="mode" data-v="full" onclick="setPill(this,'mode')" title="~5000 tokens, full rules">
+          <span class="dot"></span>Full
+        </button>
+      </div>
+    </div>
+
+    <div class="sb-section" style="margin-top:auto">
+      <div class="sb-label">API Key</div>
+      <div class="api-field">
+        <input type="password" id="ak" placeholder="sk-ant-…" autocomplete="off">
+      </div>
+      <button id="pauseBtn" class="pause-btn" onclick="togglePause()" style="margin-top:10px">
+        ⏸ Pause translation
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- Workspace -->
+  <div class="workspace">
+
+    <!-- Reference panel -->
+    <div class="ref-bar" id="ref-panel">
+      <div class="ref-toggle" onclick="toggleRefPanel()">
+        <span class="ref-icon">📋</span>
+        <span>Project Reference</span>
+        <span id="ref-status" style="color:var(--fa);font-size:12px;margin-left:6px">(none loaded)</span>
+        <span class="ref-chevron" id="ref-chevron">▼</span>
+      </div>
+      <div class="ref-body" id="ref-body">
+        <textarea id="ref-text" placeholder="Paste source text, structure notes, or context here — used to disambiguate fragments like bare imperatives under a 'Don't' heading."></textarea>
+        <div class="ref-actions">
+          <button class="ref-btn" onclick="saveRefText()">Save</button>
+          <button class="ref-btn" onclick="clearRefText()">Clear</button>
+          <button class="ref-btn" onclick="document.getElementById('ref-pdf-input').click()">📄 Upload PDF</button>
+          <input type="file" id="ref-pdf-input" accept=".pdf" style="display:none" onchange="loadRefPdf(this)">
+          <span class="ref-count" id="ref-count">0 chars</span>
+        </div>
+        <div id="ref-pdf-status" style="font-size:12px;color:var(--fa);margin-top:6px"></div>
+      </div>
+    </div>
+
+    <!-- Editor area -->
+    <div class="editor-area">
+
+      <!-- Input zone -->
+      <div class="input-zone" id="input-zone">
+        <textarea id="ia" placeholder="Paste strings here — one per line…"></textarea>
+        <div class="input-footer">
+          <span class="input-count" id="ic">0 strings</span>
+          <div class="upload-zone" id="uz" onclick="document.getElementById('fi').click()">
+            <span>⬆ Upload file</span>
+            <span style="color:var(--fa)">.txt · .xliff · .sdlxliff · .yaml · .csv</span>
+            <input type="file" id="fi" accept=".txt,.yaml,.yml,.csv,.xliff,.xml,.sdlxliff,.mqxliff" style="display:none" onchange="loadFile(this)">
+          </div>
+        </div>
+      </div>
+
+      <!-- Output -->
+      <div class="out-list" id="oa">
+        <div class="out-empty">Translations will appear here…</div>
+      </div>
+
+      <div class="stats-bar" id="qr">
+        <span id="oc" style="font-size:12px;color:var(--mu)"></span>
+        <span class="badge bp" id="bpass">0 passed</span>
+        <span class="badge bt" id="btm">0 TM hits</span>
+        <span class="badge bf" id="bflag">0 flagged</span>
+        <span class="badge be" id="berr">0 errors</span>
+        <span class="legend">Green = approved · Teal = TM hit · Yellow = review · Red = error</span>
+      </div>
+
+    </div><!-- /editor-area -->
+
+    <!-- Action bar -->
+    <div class="action-bar">
+      <button class="translate-btn" id="tb" onclick="run()">
+        <span id="bi">▶</span>
+        <span id="bl">Translate</span>
+      </button>
+      <button class="dl-btn" id="resetBtn" onclick="resetAll()" title="Start over with new content" style="border-color:var(--dn);color:var(--dn)">↺ Reset</button>
+      <button class="dl-btn" id="qaStageBtn" onclick="moveToQA()" disabled title="Send translations to QA review" style="border-color:var(--ac);color:var(--ac)">→ QA</button>
+      <button class="dl-btn" id="spellBtn" onclick="runSpellCheck()" disabled title="Check for Croatian/Serbian forms and wrong terminology">⚡ Check</button>
+      <div class="action-sep"></div>
+      <button class="dl-btn" id="dt" onclick="dl('txt')" disabled>↓ TXT</button>
+      <button class="dl-btn" id="dy" onclick="dl('yaml')" disabled>↓ YAML</button>
+      <button class="dl-btn" id="dc" onclick="dl('csv')" disabled>↓ CSV</button>
+      <button class="dl-btn" id="dx" onclick="dl('xliff')" disabled>↓ XLIFF</button>
+      <div class="action-right">
+        <button class="icon-btn" id="btn-approve-all" onclick="approveAll()" title="Approve all" disabled>
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        </button>
+        <button class="icon-btn" id="cpb" onclick="copyOut()" title="Copy translations" disabled>
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button class="icon-btn" id="clb" onclick="clearOut()" title="Clear output" disabled>
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+        </button>
+        <button class="icon-btn" onclick="clearIn()" title="Clear input">
+          <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+  </div><!-- /workspace -->
+</div><!-- /layout -->
+
+<!-- Glossary Extractor Panel -->
+<div class="glossary-overlay" id="glossaryOverlay" onclick="if(event.target===this)toggleGlossaryPanel()">
+  <div class="glossary-modal">
+    <div class="gm-header">
+      <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:var(--ac);fill:none;stroke-width:2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+      <h2>Glossary Extractor</h2>
+      <span id="gm-status" class="gm-status"></span>
+      <button class="gm-close" onclick="toggleGlossaryPanel()">×</button>
+    </div>
+    <div class="gm-body">
+      <div class="gm-input-row">
+        <textarea class="gm-textarea" id="gm-text" placeholder="Paste source text here, or upload a document below — the tool will extract key terms and translate them for your approval…"></textarea>
+      </div>
+      <div class="gm-input-row" style="margin-bottom:8px">
+        <button class="gm-btn" onclick="document.getElementById('gm-file').click()">⬆ Upload file (.txt, .docx)</button>
+        <input type="file" id="gm-file" accept=".txt,.docx,.doc" style="display:none" onchange="loadGlossaryFile(this)">
+        <button class="gm-btn primary" id="gm-extract-btn" onclick="extractGlossary()">⚡ Extract &amp; Translate</button>
+        <select id="gm-lang" class="gm-btn" style="cursor:pointer">
+          <option value="bs">bs-BA</option>
+          <option value="hr">hr-HR</option>
+        </select>
+      </div>
+      <div class="gm-results" id="gm-results">
+        <table class="gm-table">
+          <thead><tr><th style="width:40px">#</th><th>English term</th><th>Translation</th><th>Status</th><th style="width:80px">Action</th></tr></thead>
+          <tbody id="gm-tbody"><tr><td colspan="5" style="text-align:center;color:var(--fa);padding:24px">Paste text above and click Extract to begin</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="gm-footer">
+      <button class="gm-btn success" onclick="approveAllGlossary()">✓ Approve all</button>
+      <button class="gm-btn" onclick="importToTM()">→ Import approved to TM</button>
+      <button class="gm-btn" onclick="exportGlossaryJson()">↓ Export JSON</button>
+      <span class="gm-footer-info" id="gm-footer-count"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+let S={register:'vi',lang:'bs-BA',langKey:'bs',client:'vozoplus',mode:'slim',results:[],prompt:{ti:'',vi:'',ti_slim:'',vi_slim:''},xliff:{active:false,original:'',units:[]},paused:false,pausePromise:null,refText:''};
+
+async function loadPrompts(){
+  for(const r of ['ti','vi','ti_slim','vi_slim']){
+    try{
+      const res=await fetch('/prompt/'+r);
+      const d=await res.json();
+      S.prompt[r]=d.prompt||'';
+    }catch(e){console.warn('Could not load prompt',r,e);}
+  }
+}
+
+function toggleRefPanel(){
+  const body=document.getElementById('ref-body');
+  const chev=document.getElementById('ref-chevron');
+  const open=body.style.display!=='none';
+  body.classList.toggle('open',!open);
+  chev.classList.toggle('open',!open);
+}
+
+function saveRefText(){
+  const txt=document.getElementById('ref-text').value;
+  S.refText=txt;
+  try{ localStorage.setItem('bcsflow_ref_'+S.langKey,txt); }catch(e){}
+  updateRefStatus();
+  toast('Reference saved — '+txt.length+' chars','tok');
+}
+
+function clearRefText(){
+  document.getElementById('ref-text').value='';
+  S.refText='';
+  try{ localStorage.removeItem('bcsflow_ref_'+S.langKey); }catch(e){}
+  updateRefStatus();
+}
+
+function updateRefStatus(){
+  const el=document.getElementById('ref-status');
+  const cnt=document.getElementById('ref-count');
+  const len=(S.refText||'').length;
+  if(cnt) cnt.textContent=len+' chars';
+  if(el) el.textContent=len>0?'('+len+' chars loaded)':'(none loaded)';
+}
+
+function loadSavedRef(){
+  try{
+    const saved=localStorage.getItem('bcsflow_ref_'+S.langKey);
+    if(saved){
+      S.refText=saved;
+      document.getElementById('ref-text').value=saved;
+      updateRefStatus();
+    }
+  }catch(e){}
+}
+
+function loadRefPdf(input){
+  const file=input.files[0];
+  if(!file)return;
+  const statusEl=document.getElementById('ref-pdf-status');
+  statusEl.textContent='Extracting text from '+file.name+'…';
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const arr=new Uint8Array(ev.target.result);
+    let bin='';
+    for(let i=0;i<arr.length;i++) bin+=String.fromCharCode(arr[i]);
+    const b64=btoa(bin);
+    fetch('/pdf/extract',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({filename:file.name,data:b64})})
+    .then(r=>r.json()).then(d=>{
+      if(d.error){
+        statusEl.textContent='Error: '+d.error;
+        toast('PDF extraction failed: '+d.error,'err');
+        return;
+      }
+      const existing=document.getElementById('ref-text').value;
+      const combined=existing?(existing+'\n\n--- '+file.name+' ---\n\n'+d.text):d.text;
+      document.getElementById('ref-text').value=combined;
+      S.refText=combined;
+      updateRefStatus();
+      if(d.warning){
+        statusEl.textContent='\u26a0 '+d.warning+' ('+d.pages+' pages, '+d.chars+' chars)';
+        toast(d.warning,'err');
+      } else {
+        statusEl.textContent='\u2713 Extracted '+d.chars+' chars from '+d.pages+' page'+(d.pages!==1?'s':'');
+        toast('PDF text extracted — remember to click Save Reference','tok');
+      }
+    }).catch(e=>{
+      statusEl.textContent='Upload failed: '+e;
+      toast('PDF upload failed: '+e,'err');
+    });
+  };
+  reader.readAsArrayBuffer(file);
+  input.value='';
+}
+
+function exportTmx(){
+  const lang=S.langKey||'bs';
+  const client=document.getElementById('cs').value;
+  const params=new URLSearchParams({lang});
+  if(client&&client!=='vozoplus'&&client!=='base') params.set('client',client);
+  const url='/tm/export?'+params.toString();
+  const a=document.createElement('a');
+  a.href=url;
+  a.download='';
+  a.click();
+  toast('Downloading TMX…','tok');
+}
+
+async function loadTmStats(){
+  try{
+    const r=await fetch('/tm/stats');
+    const d=await r.json();
+    document.getElementById('tm-badge-text').textContent=`TM: ${d.total} strings`;
+  }catch(e){
+    document.getElementById('tm-badge-text').textContent='TM: offline';
+  }
+}
+
+function approveRow(i){
+  const tgtText=document.getElementById('tgt-text-'+i);
+  const tgtEdit=document.getElementById('edit-'+i);
+  const appBtn=document.getElementById('approve-'+i);
+  const editBtn=appBtn?appBtn.nextSibling:null;
+  if(!tgtText||!tgtEdit||!appBtn)return;
+  if(appBtn.disabled)return; // placeholder mismatch — don't approve
+  const editing=tgtEdit.style.display!=='none';
+  const originalText=S.results[i].out;
+  const finalText=editing?tgtEdit.value.trim():S.results[i].out;
+  // Detect correction pattern before updating
+  if(editing && finalText!==originalText){
+    detectCorrectionPattern(originalText, finalText, i);
+  }
+  S.results[i].out=finalText;
+  S.results[i].approved=true;
+  tgtText.textContent=finalText;
+  tgtEdit.style.display='none';
+  tgtText.style.display='';
+  const row=document.getElementById('row-'+i);
+  if(row)row.classList.add('approved');
+  tmApprove(S.results[i].src,finalText,appBtn);
+}
+
+function focusNextRowEdit(i){
+  const nextRow=document.getElementById('row-'+(i+1));
+  if(!nextRow)return; // last row, nothing to focus
+  const nextEdit=document.getElementById('edit-'+(i+1));
+  const nextEditBtn=nextRow.querySelector('.btn-edit');
+  if(nextEdit&&nextEditBtn){
+    nextEdit.value=S.results[i+1].out;
+    nextEdit.style.display='block';
+    const nextText=document.getElementById('tgt-text-'+(i+1));
+    if(nextText)nextText.style.display='none';
+    nextEditBtn.textContent='Done';
+    nextEdit.focus();
+    nextEdit.select();
+    nextRow.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+}
+
+async function retryNatural(src,baseSys){
+  const key=document.getElementById('ak').value.trim();
+  if(!key){toast('API key required','err');return null;}
+  const naturalSys=baseSys+'\n\n============================================================\n\n# RETRY INSTRUCTION\nYour previous translation may have been too literal or stiff.\nRewrite this from scratch with a DIFFERENT, MORE NATURAL phrasing.\nDo not just lightly edit the previous version — restructure the sentence if needed.\nImagine how a native speaker would actually say this out loud.\nReturn ONLY the new translation, nothing else.';
+  const resp=await fetch('/api',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({api_key:key,system:naturalSys,register:S.register,lang:S.langKey,client:document.getElementById('cs').value,reference:S.refText||'',messages:[{role:'user',content:src}]})
+  });
+  if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'Error '+resp.status);}
+  const data=await resp.json();
+  return (data.content&&data.content[0]?.text||'').trim();
+}
+
+function togglePause(){
+  S.paused=!S.paused;
+  const btn=document.getElementById('pauseBtn');
+  if(btn){
+    btn.textContent=S.paused?'\u25b6 Resume':'\u23f8 Pause';
+    btn.classList.toggle('active',S.paused);
+  }
+  toast(S.paused?'Translation paused':'Translation resumed','tok');
+}
+
+function setPill(el,g){
+  if(el.classList.contains('dim'))return;
+  document.querySelectorAll(`[data-g="${g}"]`).forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  if(g==='register')S.register=el.dataset.v;
+  else if(g==='mode')S.mode=el.dataset.v;
+  else { S.lang=el.dataset.v; S.langKey=el.dataset.v.startsWith('hr')?'hr':'bs'; const lh=document.getElementById('lang-col-header'); if(lh)lh.textContent=S.lang; }
+}
+document.getElementById('cs').addEventListener('change',e=>{
+  S.client=e.target.value;
+  if(e.target.value==='gientech'){
+    const hrBtn=document.querySelector('[data-v="hr-HR"]');
+    if(hrBtn && !hrBtn.classList.contains('dim')) setPill(hrBtn,'lang');
+  } else if(e.target.value==='drawing'){
+    const bsBtn=document.querySelector('[data-v="bs-BA"]');
+    if(bsBtn) setPill(bsBtn,'lang');
+  }
+});
+document.getElementById('ia').addEventListener('input',updCount);
+
+function getLines(){return document.getElementById('ia').value.split('\n').map(l=>l.trim()).filter(l=>l.length>0)}
+function updCount(){const l=getLines();document.getElementById('ic').textContent=l.length+(l.length===1?' string':' strings')}
+function clearIn(){document.getElementById('ia').value='';updCount()}
+function copyIn(){navigator.clipboard.writeText(document.getElementById('ia').value);toast('Copied','tok')}
+function clearOut(){
+  document.getElementById('input-zone').style.display='block';
+  document.getElementById('oa').innerHTML='<div class="out-empty" style="padding:20px">Segments will appear here\u2026</div>';
+  document.getElementById('oc').textContent='';
+  document.getElementById('qr').style.display='none';
+  S.results=[];
+  ['cpb','clb','dt','dy','dc','btn-approve-all'].forEach(id=>document.getElementById(id).disabled=true);
+}
+function copyOut(){navigator.clipboard.writeText(S.results.map(r=>r.out).join('\n'));toast('Translations copied','tok')}
+
+function parseXliff(text){
+  const parser=new DOMParser();
+  const doc=parser.parseFromString(text,'application/xml');
+  const units=doc.querySelectorAll('trans-unit');
+  const sources=[];
+  const meta=[];
+  units.forEach(tu=>{
+    const src=tu.querySelector('source');
+    const tgt=tu.querySelector('target');
+    if(!src)return;
+    // Extract text content only (strip inline tags for translation)
+    const srcText=(src.textContent||'').trim();
+    if(!srcText)return;
+    const state=tgt?tgt.getAttribute('state'):'needs-translation';
+    // Store full source XML for tag-aware reinsertion
+    const srcXML=new XMLSerializer().serializeToString(src);
+    sources.push(srcText);
+    meta.push({
+      id:tu.getAttribute('id'),
+      resname:tu.getAttribute('resname'),
+      state:state||'needs-translation',
+      srcXML:srcXML,
+      hasInlineTags:src.children.length>0
+    });
+  });
+  return{sources,meta,original:text,doc};
+}
+
+function xliffDownload(){
+  if(!S.xliff.active||!S.results.length)return;
+  // Build index→translation map (server injects by position)
+  const translations={};
+  S.results.forEach((r,i)=>{
+    if(r && r.out) translations[String(i)]=r.out;
+  });
+  toast('Building file…','tok');
+  fetch('/xliff/download',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({translations})})
+  .then(r=>r.json()).then(d=>{
+    if(d.error){toast('Download error: '+d.error,'err');console.error(d.trace);return;}
+    // Decode base64 and trigger download
+    const bytes=Uint8Array.from(atob(d.data),c=>c.charCodeAt(0));
+    const blob=new Blob([bytes],{type:'application/xml'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=d.filename||('bcsflow_'+S.register+'_'+new Date().toISOString().slice(0,10)+'.xliff');
+    a.click();
+    toast('XLIFF downloaded','tok');
+  }).catch(e=>toast('Download failed: '+e,'err'));
+}
+
+
+function loadFile(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    const text=e.target.result;
+    const lines=[];
+    const isXliff=text.includes('</xliff>')||text.includes('trans-unit')||text.includes('sdlxliff')||text.includes('mqxliff');
+    const isYaml=!isXliff&&text.includes('source:')&&text.includes('target:');
+
+    if(isXliff){
+      // XLIFF mode — send to server for tag-safe parsing
+      // Read as binary for reliable base64 encoding
+      S.xliff={active:true,original:null,units:[],filename:file.name};
+      const binReader=new FileReader();
+      binReader.onload=function(ev){
+        const arr=new Uint8Array(ev.target.result);
+        let bin='';
+        for(let i=0;i<arr.length;i++) bin+=String.fromCharCode(arr[i]);
+        const b64=btoa(bin);
+        fetch('/xliff/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({filename:file.name,data:b64})})
+        .then(r=>r.json()).then(d=>{
+          if(d.error){toast('XLIFF error: '+d.error,'err');console.error(d.trace||'');return;}
+          S.xliff.units=d.segments;
+          const lines2=[];
+          d.segments.forEach(seg=>lines2.push(seg.source_text));
+          document.getElementById('ia').value=lines2.join('\n');
+          updCount();
+          toast('XLIFF loaded — '+d.count+' segments','tok');
+          const dx=document.getElementById('dx');
+          if(dx)dx.disabled=false;
+        }).catch(e=>toast('Upload failed: '+e,'err'));
+      };
+      binReader.readAsArrayBuffer(file);
+      return;  // async — return early
+    } else if(isYaml){
+      S.xliff={active:false,original:'',units:[]};
+      text.split('\n').forEach(line=>{
+        line=line.trim();
+        if(!line||line.startsWith('#'))return;
+        const m=line.match(/^source:\s*["']?(.+?)["']?\s*$/);
+        if(m)lines.push(m[1]);
+      });
+    } else {
+      S.xliff={active:false,original:'',units:[]};
+      text.split('\n').forEach(line=>{
+        line=line.trim();
+        if(!line||line.startsWith('#'))return;
+        const yamlKey=/^[a-zA-Z_][a-zA-Z0-9_]*:\s*\S/.test(line)&&!line.startsWith('<')&&!line.startsWith('{');
+        if(!yamlKey)lines.push(line);
+      });
+    }
+    document.getElementById('ia').value=lines.length>0?lines.join('\n'):text;
+    updCount();
+  };
+  reader.readAsText(file);
+}
+
+const uz=document.getElementById('uz');
+uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag')});
+uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));
+uz.addEventListener('drop',e=>{
+  e.preventDefault();uz.classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f){const dt=new DataTransfer();dt.items.add(f);document.getElementById('fi').files=dt.files;loadFile(document.getElementById('fi'));}
+});
+
+async function tmLookup(source){
+  try{
+    const r=await fetch('/tm/lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,register:S.register,lang:S.langKey,client:document.getElementById('cs').value})});
+    const d=await r.json();
+    return d.hit?d.target:null;
+  }catch{return null;}
+}
+
+async function tmApprove(source,target,btnEl){
+  try{
+    await fetch('/tm/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source,target,register:S.register,lang:S.langKey,client:document.getElementById('cs').value})});
+    if(btnEl){btnEl.textContent='Saved \u2714';btnEl.classList.add('saved');btnEl.disabled=true;}
+    loadTmStats();
+    toast('Saved to TM','tok');
+  }catch(e){toast('TM save failed','te');}
+}
+
+async function run(){
+  const key=document.getElementById('ak').value.trim();
+  if(!key){toast('Enter your API key','te');return;}
+  const lines=getLines();
+  if(!lines.length){toast('Add at least one string','te');return;}
+
+  const btn=document.getElementById('tb');
+  btn.disabled=true;
+  document.getElementById('bi').outerHTML='<span id="bi" class="spin"></span>';
+  document.getElementById('bl').textContent='Translating\u2026';
+  prog(5);
+
+  const key_mode=S.mode==='slim'?S.register+'_slim':S.register;
+  const sys=S.prompt[key_mode]||S.prompt[S.register]||'';
+  S.results=[];
+  const oa=document.getElementById('oa');
+  oa.innerHTML='';
+  let passed=0,fromTm=0,flagged=0,phErr=0,_lastBcsflow={};
+
+  for(let i=0;i<lines.length;i++){
+    // Pause gate — wait here if paused
+    while(S.paused){
+      await new Promise(r=>setTimeout(r,200));
+    }
+    prog(5+Math.round((i/lines.length)*88));
+    const src=lines[i];
+    const phs=getPH(src);
+    let out='',isTm=false;
+
+    // Check TM first
+    const tmHit=await tmLookup(src);
+    if(tmHit){
+      out=tmHit;
+      isTm=true;
+    } else {
+      // Call API
+      try{
+        const prevLine=i>0?lines[i-1]:'';
+        const nextLine=i<lines.length-1?lines[i+1]:'';
+        // Pass last 2 approved/translated outputs for flow continuity
+        const prevTranslations=[];
+        for(let j=Math.max(0,i-2);j<i;j++){
+          if(S.results[j]&&S.results[j].out&&!S.results[j].out.startsWith('[ERROR')){
+            prevTranslations.push({src:lines[j],tgt:S.results[j].out});
+          }
+        }
+        const resp=await fetch('/api',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            api_key:key,system:sys,register:S.register,
+            lang:S.langKey,client:document.getElementById('cs').value,
+            reference:S.refText||'',
+            context_before:prevLine,context_after:nextLine,
+            prev_translations:prevTranslations,
+            messages:[{role:'user',content:src}]
+          })
+        });
+        if(!resp.ok){const e=await resp.json().catch(()=>({}));throw new Error(e.error?.message||'Error '+resp.status);}
+        const data=await resp.json();
+        out=(data.content&&data.content[0]?.text||'').trim();
+        _lastBcsflow=data._bcsflow||{};
+      }catch(e){out='[ERROR: '+e.message+']';}
+    }
+
+    const phOk=checkPH(phs,out);
+    const fl=!isTm&&flagCheck(src,out,S.register);
+    if(!phOk)phErr++;else if(isTm)fromTm++;else if(fl)flagged++;else passed++;
+    // Confidence score — calculated after we know isTm, phOk, fl
+    const _bcsData=(typeof _lastBcsflow!=='undefined'?_lastBcsflow:{});
+    const _fuzzyCount=_bcsData.fuzzy_count||0;
+    const _fuzzyTop=_bcsData.fuzzy_top_score||0;
+    const _confOuter=calcConfidence(isTm,_fuzzyCount,_fuzzyTop,src.length,phOk,fl);
+    const result={id:i+1,src,out,phOk,fl,isTm,approved:isTm,conf:_confOuter};
+    S.results.push(result);
+
+    // Hide input zone once translation starts, init table
+    if(i===0){
+      document.getElementById('input-zone').style.display='none';
+      const pb=document.getElementById('pauseBtn'); if(pb) pb.style.display='inline-block';
+      oa.innerHTML='<table class="seg-table"><colgroup><col><col><col><col></colgroup><thead class="seg-head"><tr><th>#</th><th>English source</th><th id="lang-col-header">bs-BA</th><th></th></tr></thead><tbody id="seg-body"></tbody></table>';
+    }
+    const tbody=document.getElementById('seg-body');
+
+    // Build segment row
+    const tr=document.createElement('tr');
+    tr.className='seg-row'+((!phOk)?' error-row':fl?' flagged-row':'');
+    tr.id='row-'+i;
+    tr.onclick=()=>tr.classList.toggle('active');
+
+    // Number cell
+    const tdNum=document.createElement('td');
+    tdNum.className='seg-num';
+    const dot2=document.createElement('span');
+    dot2.className='seg-status';
+    dot2.style.background=!phOk?'var(--dn)':isTm?'var(--ac)':fl?'var(--wn)':'var(--ac)';
+    dot2.style.opacity=isTm?'0.6':'1';
+    tdNum.appendChild(dot2);
+    tdNum.appendChild(document.createTextNode(i+1));
+
+    // Source cell
+    const tdSrc=document.createElement('td');
+    tdSrc.className='seg-src';
+    tdSrc.textContent=src;
+
+    // Target cell
+    const tdTgt=document.createElement('td');
+    tdTgt.className='seg-tgt'+(isTm?' tm-hit':(!phOk?' ph-err':fl?' flagged':''));
+    if(result.approved) tr.classList.add('approved');
+
+    const tgtText=document.createElement('div');
+    tgtText.id='tgt-text-'+i;
+    tgtText.textContent=out;
+    // Confidence badge
+    const confInfo=confLabel(_conf);
+    const confBadge=document.createElement('span');
+    confBadge.className='conf-badge '+confInfo.cls;
+    confBadge.textContent=confInfo.text;
+    confBadge.title=confInfo.title;
+    tgtText.appendChild(confBadge);
+    if(isTm){
+      const lbl=document.createElement('span');
+      lbl.className='tm-label';lbl.textContent='TM';
+      tgtText.appendChild(lbl);
+    }
+    tdTgt.appendChild(tgtText);
+
+    // Inline edit textarea (hidden by default)
+    const tgtEdit=document.createElement('textarea');
+    tgtEdit.className='inline-edit';
+    tgtEdit.id='edit-'+i;
+    tgtEdit.value=out;
+    tgtEdit.style.display='none';
+    tgtEdit.rows=2;
+    tgtEdit.addEventListener('keydown',(ev)=>{
+      if(ev.ctrlKey&&ev.key==='Enter'){
+        ev.preventDefault();
+        approveRow(i);
+        focusNextRowEdit(i);
+      }
+    });
+    tdTgt.appendChild(tgtEdit);
+
+    // Actions cell
+    const tdAct=document.createElement('td');
+    tdAct.className='seg-actions';
+
+    if(!isTm){
+      const appBtn=document.createElement('button');
+      appBtn.className='btn-approve';
+      appBtn.textContent='Approve';
+      appBtn.id='approve-'+i;
+      appBtn.disabled=!phOk;
+      appBtn.onclick=(e)=>{
+        e.stopPropagation();
+        const editing=tgtEdit.style.display!=='none';
+        const origTextForDiff=S.results[i].out;
+        const finalText=editing?tgtEdit.value.trim():S.results[i].out;
+        if(editing && finalText!==origTextForDiff){
+          detectCorrectionPattern(origTextForDiff, finalText, i);
+        }
+        S.results[i].out=finalText;
+        S.results[i].approved=true;
+        tgtText.textContent=finalText;
+        tgtEdit.style.display='none';
+        tgtText.style.display='';
+        editBtn.textContent='Edit';
+        tr.classList.add('approved');
+        tdTgt.style.borderLeftColor='var(--ac)';
+        tmApprove(src,finalText,appBtn);
+      };
+
+      const editBtn=document.createElement('button');
+      editBtn.className='btn-edit';
+      editBtn.textContent='Edit';
+      editBtn.onclick=(e)=>{
+        e.stopPropagation();
+        const editing=tgtEdit.style.display!=='none';
+        if(editing){
+          const newText=tgtEdit.value.trim();
+          S.results[i].out=newText;
+          tgtText.textContent=newText;
+          tgtEdit.style.display='none';
+          tgtText.style.display='';
+          editBtn.textContent='Edit';
+          appBtn.disabled=false;
+        } else {
+          tgtEdit.value=S.results[i].out;
+          tgtEdit.style.display='block';
+          tgtText.style.display='none';
+          editBtn.textContent='Done';
+          tgtEdit.focus();
+        }
+      };
+
+      const retryBtn=document.createElement('button');
+      retryBtn.className='btn-edit';
+      retryBtn.id='retry-'+i;
+      retryBtn.textContent='\u21bb Retry';
+      retryBtn.title='Retranslate with more natural phrasing';
+      retryBtn.onclick=async(e)=>{
+        e.stopPropagation();
+        retryBtn.disabled=true;
+        retryBtn.textContent='\u21bb \u2026';
+        try{
+          const newOut=await retryNatural(src,sys);
+          if(newOut){
+            S.results[i].out=newOut;
+            tgtText.textContent=newOut;
+            tgtEdit.value=newOut;
+            S.results[i].approved=false;
+            tr.classList.remove('approved');
+            tdTgt.style.borderLeftColor='';
+            appBtn.disabled=!checkPH(phs,newOut);
+            editBtn.textContent='Edit';
+          }
+        }catch(err){
+          toast('Retry failed: '+err.message,'err');
+        }
+        retryBtn.disabled=false;
+        retryBtn.textContent='\u21bb Retry';
+      };
+
+      // Copy button
+      const copyBtn=document.createElement('button');
+      copyBtn.className='btn-copy';
+      copyBtn.id='copy-'+i;
+      copyBtn.textContent='⎘ Copy';
+      copyBtn.title='Copy translation to clipboard';
+      copyBtn.onclick=(e)=>{
+        e.stopPropagation();
+        const text=S.results[i]&&S.results[i].out?S.results[i].out:'';
+        if(!text)return;
+        navigator.clipboard.writeText(text).then(()=>{
+          copyBtn.textContent='✓ Copied';
+          copyBtn.classList.add('copied');
+          setTimeout(()=>{copyBtn.textContent='⎘ Copy';copyBtn.classList.remove('copied');},1500);
+        }).catch(()=>{
+          // Fallback
+          const ta=document.createElement('textarea');
+          ta.value=text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          copyBtn.textContent='✓ Copied';
+          copyBtn.classList.add('copied');
+          setTimeout(()=>{copyBtn.textContent='⎘ Copy';copyBtn.classList.remove('copied');},1500);
+        });
+      };
+
+      tdAct.appendChild(appBtn);
+      tdAct.appendChild(editBtn);
+      tdAct.appendChild(retryBtn);
+      tdAct.appendChild(copyBtn);
+    }
+
+    tr.append(tdNum,tdSrc,tdTgt,tdAct);
+    tbody.appendChild(tr);
+  }
+
+  prog(100);
+  document.getElementById('oc').textContent=lines.length+' string'+(lines.length!==1?'s':'')+' translated';
+  document.getElementById('bpass').textContent=passed+' passed';
+  document.getElementById('btm').textContent=fromTm+' from TM';
+  document.getElementById('bflag').textContent=flagged+' flagged';
+  document.getElementById('berr').textContent=phErr+' ph error'+(phErr!==1?'s':'');
+  document.getElementById('qr').style.display='flex';
+  ['cpb','clb','dt','dy','dc','btn-approve-all'].forEach(id=>document.getElementById(id).disabled=false);
+  const qsb=document.getElementById('qaStageBtn');if(qsb)qsb.disabled=false;
+  const spb=document.getElementById('spellBtn');if(spb)spb.disabled=false;
+
+  btn.disabled=false;
+  document.getElementById('bi').outerHTML='<span id="bi">&#x25B6;</span>';
+  document.getElementById('bl').textContent='Translate';
+  setTimeout(()=>prog(0),600);
+}
+
+function toggleEdit(i,editBtn,appBtn){
+  const tx=document.getElementById('row-'+i).querySelector('.row-text');
+  const ed=document.getElementById('edit-'+i);
+  const editing=ed.style.display==='block';
+  if(editing){
+    // Save edit
+    const newText=ed.value.trim();
+    S.results[i].out=newText;
+    tx.textContent=newText;
+    tx.className='row-text';
+    ed.style.display='none';tx.style.display='';
+    editBtn.textContent='Edit';
+    if(appBtn)appBtn.disabled=false;
+  } else {
+    ed.value=S.results[i].out;
+    ed.style.display='block';tx.style.display='none';
+    editBtn.textContent='Done';
+  }
+}
+
+async function approveAll(){
+  const toApprove=S.results.filter(r=>!r.isTm&&!r.approved&&r.phOk);
+  if(!toApprove.length){toast('Nothing to approve','twn');return;}
+  for(const r of toApprove){
+    await fetch('/tm/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:r.src,target:r.out,register:S.register,lang:S.langKey,client:document.getElementById('cs').value})});
+    r.approved=true;
+    const btn=document.getElementById('approve-'+(r.id-1));
+    if(btn){btn.textContent='Saved \u2714';btn.classList.add('saved');btn.disabled=true;}
+    const row=document.getElementById('row-'+(r.id-1));
+    if(row)row.classList.add('approved');
+  }
+  loadTmStats();
+  toast(`${toApprove.length} strings saved to TM`,'tok');
+}
+
+function showTmStats(){toast('Open browser console for TM details','tok');}
+
+function getPH(s){
+  const b=(s.match(/\{[a-zA-Z0-9_]+[^}]*\}/g)||[]).map(p=>p.replace(/\{([a-zA-Z0-9_]+).*/,'\{$1\}'));
+  return [...b,...(s.match(/%[a-zA-Z0-9_]+%/g)||[]),...(s.match(/%s/g)||[])];
+}
+function checkPH(orig,t){return orig.length===0||orig.every(p=>{const c=p.replace(/[{}%]/g,'');return t.includes(p)||t.includes(c);});}
+function flagCheck(src,t,reg){
+  const tl=t.toLowerCase();
+  if(reg==='ti'&&['prijavite se','nastavite','potvrdite','pokušajte','unesite'].some(w=>tl.includes(w)))return true;
+  if(reg==='vi'&&['prijavi se','nastavi,','potvrdi,','pokušaj ponovo'].some(w=>tl.includes(w)))return true;
+  if(['kupio/la','platio/la','prijavio/la','//la'].some(w=>tl.includes(w)))return true;
+  if(['mesto ','prevoz ','vreme '].some(w=>tl.includes(w)))return true;
+  return false;
+}
+
+function prog(p){document.getElementById('prog').style.width=p+'%'}
+
+function dl(fmt){
+  if(fmt==='xliff'){xliffDownload();return;}
+  if(!S.results.length)return;
+  let content='',mime='text/plain',ext=fmt;
+  if(fmt==='txt')content=S.results.map((r,i)=>(S.results.length>1?(i+1)+'. ':'')+r.out).join('\n');
+  else if(fmt==='yaml'){
+    content='translations:\n  locale: bs-BA\n  register: '+S.register+'\n  strings:\n';
+    S.results.forEach(r=>{content+='    - source: '+JSON.stringify(r.src)+'\n      target: '+JSON.stringify(r.out)+'\n      approved: '+r.approved+'\n';});
+    mime='text/yaml';
+  }else{
+    content='id,source,target,status,approved\n';
+    S.results.forEach((r,i)=>{
+      const st=!r.phOk?'placeholder_error':r.isTm?'tm_hit':r.fl?'review':'pass';
+      content+=(i+1)+','+csv(r.src)+','+csv(r.out)+','+st+','+r.approved+'\n';
+    });
+    mime='text/csv';
+  }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:mime}));
+  a.download='bcsflow_'+S.register+'_'+new Date().toISOString().slice(0,10)+'.'+ext;
+  a.click();
+}
+function csv(s){return(s.includes(',')||s.includes('"')||s.includes('\n'))?'"'+s.replace(/"/g,'""')+'"':s;}
+function toast(msg,cls){
+  const t=document.createElement('div');t.className='toast '+cls;t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},2500);
+}
+
+
+
+// ── Confidence scoring ────────────────────────────────────────────────────────
+function calcConfidence(isTm, fuzzyCount, fuzzyTopScore, srcLen, phOk, fl){
+  if(isTm) return 'tm';
+  if(!phOk) return 'low';
+  // Score 0-100
+  let score = 50;
+  // Fuzzy matching is the strongest signal
+  if(fuzzyTopScore >= 0.85) score += 30;
+  else if(fuzzyTopScore >= 0.65) score += 18;
+  else if(fuzzyTopScore >= 0.45) score += 8;
+  if(fuzzyCount >= 5) score += 8;
+  else if(fuzzyCount >= 3) score += 4;
+  // Short segments are easier and more reliable
+  if(srcLen < 30) score += 10;
+  else if(srcLen > 150) score -= 10;
+  else if(srcLen > 80) score -= 5;
+  // Flagged = known risk pattern
+  if(fl) score -= 20;
+  if(score >= 78) return 'high';
+  if(score >= 52) return 'med';
+  return 'low';
+}
+
+function confLabel(level){
+  if(level==='tm') return {text:'TM',cls:'conf-tm',title:'Exact TM match — 100% reliable'};
+  if(level==='high') return {text:'High',cls:'conf-high',title:'High confidence — strong TM matches, short segment'};
+  if(level==='med') return {text:'Med',cls:'conf-med',title:'Medium confidence — review recommended'};
+  return {text:'Low',cls:'conf-low',title:'Low confidence — requires careful review'};
+}
+
+// ── Auto-rule detection ───────────────────────────────────────────────────────
+const correctionPatterns = {}; // {oldWord: {newWord, count, segments:[]}}
+
+function detectCorrectionPattern(originalText, correctedText, segIdx){
+  if(originalText===correctedText) return;
+  // Tokenise and find changed words
+  const origWords = originalText.toLowerCase().split(/\s+/);
+  const corrWords = correctedText.toLowerCase().split(/\s+/);
+  // Simple diff: find words in orig not in corr and vice versa
+  const removed = origWords.filter(w=>!corrWords.includes(w)&&w.length>3);
+  const added   = corrWords.filter(w=>!origWords.includes(w)&&w.length>3);
+  if(removed.length===1 && added.length===1){
+    const key = removed[0]+'→'+added[0];
+    if(!correctionPatterns[key]){
+      correctionPatterns[key]={old:removed[0],new:added[0],count:0,segs:[]};
+    }
+    correctionPatterns[key].count++;
+    correctionPatterns[key].segs.push(segIdx);
+    // Trigger suggestion at 2+ occurrences
+    if(correctionPatterns[key].count===2){
+      showRuleSuggestion(correctionPatterns[key]);
+    }
+  }
+}
+
+function showRuleSuggestion(pattern){
+  // Remove any existing rule toast
+  document.querySelectorAll('.rule-toast').forEach(t=>t.remove());
+  const div=document.createElement('div');
+  div.className='rule-toast';
+  div.innerHTML=`
+    <h4>⚡ Pattern detected (${pattern.count}× in this session)</h4>
+    <p>You corrected <strong style="color:var(--dn)">${esc(pattern.old)}</strong> → <strong style="color:var(--ac)">${esc(pattern.new)}</strong> ${pattern.count} times.<br>Add this as a permanent rule to the active prompt?</p>
+    <div class="rt-btns">
+      <button class="rt-btn primary" onclick="addPatternAsRule('${esc2(pattern.old)}','${esc2(pattern.new)}',this.closest('.rule-toast'))">Add rule</button>
+      <button class="rt-btn" onclick="this.closest('.rule-toast').remove()">Dismiss</button>
+      <button class="rt-btn" onclick="ignorePattern('${esc2(pattern.old)}→${esc2(pattern.new)}',this.closest('.rule-toast'))">Never suggest</button>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+const ignoredPatterns=new Set();
+function ignorePattern(key,toast){
+  ignoredPatterns.add(key);
+  if(correctionPatterns[key]) correctionPatterns[key].count=-999; // suppress further
+  toast.remove();
+}
+
+async function addPatternAsRule(oldWord, newWord, toastEl){
+  const client=document.getElementById('cs').value;
+  const lang=S.langKey;
+  // Send to server to add to the active prompt's NEVER list
+  try{
+    const resp=await fetch('/prompt/add-rule',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({old:oldWord,new:newWord,lang,client,register:S.register})});
+    const d=await resp.json();
+    if(d.saved){
+      toast('Rule added: '+oldWord+' → '+newWord,'tok');
+      // Reload prompts so the change is live
+      loadPrompts();
+    } else {
+      toast('Could not add rule: '+(d.error||'unknown'),'err');
+    }
+  }catch(e){
+    toast('Rule add failed: '+e.message,'err');
+  }
+  toastEl.remove();
+}
+
+
+// ── Pre-export consistency check ─────────────────────────────────────────────
+function runConsistencyCheck(){
+  if(!S.results.length) return null;
+  const lines=document.getElementById('ia').value.split('\n');
+  // Build map: source_word/phrase → [translation_variant, ...]
+  const termMap={}; // normalized_src → Set of tgt forms
+  S.results.forEach((r,i)=>{
+    if(!r||!r.out||r.out.startsWith('[ERROR')) return;
+    const src=(lines[i]||'').toLowerCase();
+    const tgt=r.out;
+    // Extract key noun phrases (2-3 word sequences) from source
+    const words=src.split(/\s+/).filter(w=>w.length>4);
+    words.forEach(w=>{
+      if(!termMap[w]) termMap[w]=new Set();
+      termMap[w].add(tgt);
+    });
+    // Also check 2-word sequences
+    for(let j=0;j<words.length-1;j++){
+      const bigram=words[j]+' '+words[j+1];
+      if(bigram.length>8){
+        if(!termMap[bigram]) termMap[bigram]=new Set();
+        termMap[bigram].add(tgt);
+      }
+    }
+  });
+  // Find source terms that appear in 3+ segments with different translations for a key word
+  const issues=[];
+  // More targeted: look for specific repeated words in source → different target words
+  const srcWordTgtWord={}; // src_word → {tgt_word: count}
+  S.results.forEach((r,i)=>{
+    if(!r||!r.out||r.out.startsWith('[ERROR')) return;
+    const srcWords=(lines[i]||'').toLowerCase().split(/\W+/).filter(w=>w.length>5);
+    const tgtWords=r.out.toLowerCase().split(/\W+/).filter(w=>w.length>3);
+    srcWords.forEach(sw=>{
+      if(!srcWordTgtWord[sw]) srcWordTgtWord[sw]={};
+      // Find which target word this likely maps to (simple heuristic)
+      tgtWords.forEach(tw=>{
+        srcWordTgtWord[sw][tw]=(srcWordTgtWord[sw][tw]||0)+1;
+      });
+    });
+  });
+  // Flag source words that map to multiple target words with significant frequency
+  Object.entries(srcWordTgtWord).forEach(([sw,tgts])=>{
+    const variants=Object.entries(tgts).filter(([tw,cnt])=>cnt>=2).sort((a,b)=>b[1]-a[1]);
+    if(variants.length>=2){
+      const total=variants.reduce((s,[,c])=>s+c,0);
+      if(total>=4){
+        issues.push({
+          src:sw,
+          variants:variants.slice(0,4),
+          total
+        });
+      }
+    }
+  });
+  return issues.slice(0,10); // top 10 issues
+}
+
+function showConsistencyReport(issues){
+  if(!issues||!issues.length){
+    toast('Consistency check passed — no issues found','tok');
+    return true;
+  }
+  const msg=issues.slice(0,5).map(i=>
+    `"${i.src}" → ${i.variants.map(([w,c])=>'"'+w+'" ('+c+'×)').join(', ')}`
+  ).join('\n');
+  const proceed=confirm(
+    `⚠ Consistency issues found (${issues.length}):\n\n${msg}\n\nProceed with download anyway?`
+  );
+  return proceed;
+}
+
+
+// ── Reset ────────────────────────────────────────────────────────────────────
+function resetAll(){
+  if(S.results.length>0){
+    if(!confirm('Start over? Current translations will be lost.')) return;
+  }
+  S.results=[];S.xliff={active:false,original:null,units:[]};S.paused=false;
+  document.getElementById('ia').value='';
+  document.getElementById('oa').innerHTML='<div class="out-empty">Translations will appear here…</div>';
+  document.getElementById('input-zone').style.display='block';
+  document.getElementById('qr').style.display='none';
+  document.getElementById('qaStageBtn').disabled=true;
+  ['dt','dy','dc','dx','cpb','clb','btn-approve-all'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.disabled=true;
+  });
+  document.getElementById('ic').textContent='0 strings';
+  document.getElementById('pauseBtn').textContent='⏸ Pause translation';
+  S.paused=false;
+  updCount();
+  toast('Reset — ready for new content','tok');
+}
+
+// ── Move to QA ───────────────────────────────────────────────────────────────
+function moveToQA(){
+  if(!S.results.length){toast('No translations to review','err');return;}
+  const key=document.getElementById('ak').value.trim();
+  if(!key){toast('API key required for QA','err');return;}
+  // Build TSV pairs and pass to QA page via sessionStorage
+  const pairs=[];
+  const lines=document.getElementById('ia').value.split('\n');
+  S.results.forEach((r,i)=>{
+    if(r&&r.out&&!r.out.startsWith('[ERROR')){
+      pairs.push({id:i+1,src:lines[i]||'',tgt:r.out});
+    }
+  });
+  if(!pairs.length){toast('No valid translations to pass to QA','err');return;}
+  try{
+    sessionStorage.setItem('bcsflow_qa_pairs', JSON.stringify(pairs));
+    sessionStorage.setItem('bcsflow_qa_key', key);
+    window.open('/qa','_blank');
+    toast('Opening QA Review with '+pairs.length+' segments…','tok');
+  }catch(e){
+    toast('Could not pass data to QA: '+e.message,'err');
+  }
+}
+
+
+// ── Spell / error check ───────────────────────────────────────────────────────
+async function runSpellCheck(){
+  if(!S.results.length){toast('No translations to check','err');return;}
+  const texts=S.results.map(r=>r&&r.out?r.out:'').filter(t=>t&&!t.startsWith('[ERROR'));
+  if(!texts.length){toast('No valid translations','err');return;}
+  toast('Checking…','tok');
+  try{
+    const resp=await fetch('/spellcheck',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({texts,lang:S.langKey})});
+    const d=await resp.json();
+    if(!d.flagged){
+      toast('✓ No errors found ('+d.checked+' segments checked)','tok');
+      return;
+    }
+    // Show results in a modal-style overlay
+    const overlay=document.createElement('div');
+    overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;display:flex;align-items:center;justify-content:center';
+    const box=document.createElement('div');
+    box.style.cssText='background:var(--sf);border:1px solid var(--bds);border-radius:10px;padding:20px;max-width:680px;width:90%;max-height:80vh;overflow-y:auto';
+    let html='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><h2 style="font-size:15px">⚡ Error Check — '+d.flagged+' issues found</h2><button onclick="this.closest('div[style*=inset]').remove()" style="background:none;border:none;color:var(--mu);font-size:20px;cursor:pointer">×</button></div>';
+    d.results.forEach(r=>{
+      const sev=r.issues[0].severity==='error'?'#D94040':'#D97D10';
+      html+=`<div style="margin-bottom:12px;padding:10px;border:1px solid ${sev}30;border-radius:6px;border-left:3px solid ${sev}">
+        <div style="font-size:11px;color:var(--fa);margin-bottom:4px">Segment #${r.index+1}</div>
+        <div style="font-size:13px;margin-bottom:6px">${esc(r.text)}</div>
+        ${r.issues.map(iss=>`<div style="font-size:12px;color:${iss.severity==='error'?'#D94040':'#D97D10'}">
+          ⚠ <strong>${esc(iss.match)}</strong> → ${esc(iss.hint)} <em style="color:var(--fa)">(${iss.category})</em>
+        </div>`).join('')}
+      </div>`;
+    });
+    html+='<div style="margin-top:14px;text-align:right"><button onclick="this.closest('div[style*=inset]').remove()" style="padding:7px 16px;background:var(--ac);border:none;border-radius:6px;color:#fff;cursor:pointer">Close</button></div>';
+    box.innerHTML=html;
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+  }catch(e){toast('Check failed: '+e.message,'err');}
+}
+
+
+// ── Glossary Extractor ────────────────────────────────────────────────────────
+let glossaryItems=[];
+
+function toggleGlossaryPanel(){
+  document.getElementById('glossaryOverlay').classList.toggle('open');
+}
+
+function loadGlossaryFile(input){
+  const file=input.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    document.getElementById('gm-text').value=ev.target.result;
+    toast('File loaded — click Extract to continue','tok');
+  };
+  reader.readAsText(file,'utf-8');
+  input.value='';
+}
+
+async function extractGlossary(){
+  const text=document.getElementById('gm-text').value.trim();
+  const lang=document.getElementById('gm-lang').value;
+  const key=document.getElementById('ak').value.trim();
+  if(!text){toast('Paste or upload text first','err');return;}
+  if(!key){toast('API key required','err');return;}
+
+  const btn=document.getElementById('gm-extract-btn');
+  btn.disabled=true;btn.textContent='Extracting…';
+  document.getElementById('gm-status').textContent='Extracting terms…';
+
+  const langLabel=lang==='hr'?'Croatian (hr-HR)':'Bosnian (bs-BA)';
+  const prompt=`Extract key terminology from the text below. Return a JSON array of objects with "en" (English term) and "tgt" (${langLabel} translation). Focus on domain-specific nouns, technical terms, named concepts, and recurring phrases. Aim for 15-40 terms. Return ONLY the JSON array, no explanation.\n\nText:\n${text.slice(0,6000)}`;
+
+  try{
+    const resp=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({api_key:key,system:'You are a terminology extraction specialist. Return only valid JSON arrays.',
+        register:'vi',lang,messages:[{role:'user',content:prompt}]})});
+    const data=await resp.json();
+    let raw=(data.content&&data.content[0]?.text||'').trim();
+    if(raw.startsWith('\`\`\`'))raw=raw.split('\n').slice(1).join('\n').replace(/\`\`\`$/,'').trim();
+    const items=JSON.parse(raw);
+    glossaryItems=items.map((it,i)=>({id:i+1,en:it.en||'',tgt:it.tgt||'',approved:false}));
+    renderGlossaryTable();
+    document.getElementById('gm-status').textContent=glossaryItems.length+' terms extracted';
+    document.getElementById('gm-footer-count').textContent=glossaryItems.length+' terms';
+  }catch(e){
+    toast('Extraction failed: '+e.message,'err');
+    document.getElementById('gm-status').textContent='Error: '+e.message;
+  }
+  btn.disabled=false;btn.textContent='⚡ Extract & Translate';
+}
+
+function renderGlossaryTable(){
+  const tbody=document.getElementById('gm-tbody');
+  tbody.innerHTML='';
+  glossaryItems.forEach((item,i)=>{
+    const tr=document.createElement('tr');
+    tr.id='gtr-'+item.id;
+    tr.innerHTML=`
+      <td style="color:var(--fa)">${item.id}</td>
+      <td><input class="gm-edit" value="${esc(item.en)}" onchange="glossaryItems[${i}].en=this.value"></td>
+      <td><input class="gm-edit" value="${esc(item.tgt)}" onchange="glossaryItems[${i}].tgt=this.value"></td>
+      <td>
+        <span style="font-size:11px;padding:2px 7px;border-radius:8px;${item.approved?'background:var(--al);color:var(--ad)':'background:var(--bd);color:var(--fa)'}">
+          ${item.approved?'✓ Approved':'Pending'}
+        </span>
+      </td>
+      <td>
+        <button class="gm-btn" style="padding:3px 8px;font-size:11px" onclick="toggleApproveGlossary(${i})">
+          ${item.approved?'Unapprove':'Approve'}
+        </button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleApproveGlossary(i){
+  glossaryItems[i].approved=!glossaryItems[i].approved;
+  renderGlossaryTable();
+  const approved=glossaryItems.filter(it=>it.approved).length;
+  document.getElementById('gm-footer-count').textContent=approved+' approved of '+glossaryItems.length;
+}
+
+function approveAllGlossary(){
+  glossaryItems.forEach(it=>it.approved=true);
+  renderGlossaryTable();
+  document.getElementById('gm-footer-count').textContent=glossaryItems.length+' approved';
+  toast('All '+glossaryItems.length+' terms approved','tok');
+}
+
+async function importToTM(){
+  const lang=document.getElementById('gm-lang').value;
+  const approved=glossaryItems.filter(it=>it.approved&&it.en&&it.tgt);
+  if(!approved.length){toast('No approved terms to import','err');return;}
+  const entries={};
+  approved.forEach(it=>entries[it.en]=it.tgt);
+  const resp=await fetch('/tm/bulk',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({entries,register:'vi',lang})});
+  const d=await resp.json();
+  toast('Imported '+approved.length+' terms to TM','tok');
+  loadTmStats();
+}
+
+function exportGlossaryJson(){
+  const approved=glossaryItems.filter(it=>it.approved&&it.en&&it.tgt);
+  if(!approved.length){toast('No approved terms to export','err');return;}
+  const obj={};
+  approved.forEach(it=>obj[it.en]=it.tgt);
+  const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='glossary_'+new Date().toISOString().slice(0,10)+'.json';
+  a.click();
+  toast('Exported '+approved.length+' terms','tok');
+}
+
+
+// Init
+loadPrompts();
+loadTmStats();
+loadSavedRef();
+// Auto-load API key from server file
+fetch('/api-key').then(r=>r.json()).then(d=>{
+  if(d.loaded&&d.key){
+    document.getElementById('ak').value=d.key;
+    console.log('API key loaded from file');
+  }
+}).catch(()=>{});
+</script>
+</body>
+</html>

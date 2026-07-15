@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCSFlow — Settings</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#1C1C1A;--sf:#252523;--bd:rgba(255,255,255,.08);--bds:rgba(255,255,255,.14);--tx:#EDECEA;--mu:#9A9996;--fa:#505050;--ac:#1D9E75;--ad:#25C48F;--al:#0A2E1E;--dn:#D94040;--wn:#D97D10;--r:7px}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px}
+header{background:var(--sf);border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:12px}
+header h1{font-size:16px;font-weight:700}
+header h1 em{color:var(--ac);font-style:normal}
+header a{color:var(--ac);font-size:13px;text-decoration:none;margin-left:auto}
+.page{display:grid;grid-template-columns:280px 1fr;gap:0;min-height:calc(100vh - 50px)}
+.sidebar{background:var(--sf);border-right:1px solid var(--bd);padding:16px}
+.sidebar h2{font-size:11px;font-weight:600;color:var(--fa);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px}
+.client-list{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+.client-item{display:flex;align-items:center;padding:8px 10px;border-radius:var(--r);cursor:pointer;gap:8px;transition:background .12s}
+.client-item:hover{background:rgba(255,255,255,.05)}
+.client-item.active{background:var(--al)}
+.client-item .ci-name{font-size:13px;flex:1}
+.client-item .ci-lang{font-size:11px;color:var(--fa)}
+.client-item .ci-del{background:none;border:none;color:var(--fa);cursor:pointer;font-size:14px;padding:0 2px;opacity:0;transition:opacity .15s}
+.client-item:hover .ci-del{opacity:1}
+.ci-del:hover{color:var(--dn)!important}
+.add-btn{width:100%;padding:8px;border:1px dashed var(--bds);border-radius:var(--r);background:transparent;color:var(--mu);cursor:pointer;font-size:13px;transition:all .15s}
+.add-btn:hover{border-color:var(--ac);color:var(--ac)}
+.main{padding:24px;overflow-y:auto}
+.form-section{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:20px;margin-bottom:16px;max-width:600px}
+.form-section h3{font-size:13px;font-weight:600;margin-bottom:16px;color:var(--mu);text-transform:uppercase;letter-spacing:.06em}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-row.full{grid-template-columns:1fr}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--mu);font-weight:500}
+input[type=text],select,textarea{background:var(--bg);border:1px solid var(--bds);color:var(--tx);border-radius:var(--r);padding:8px 10px;font-size:13px;width:100%;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac)}
+textarea{resize:vertical;min-height:80px}
+.hint{font-size:11px;color:var(--fa);margin-top:3px}
+.btn-row{display:flex;gap:8px;margin-top:20px}
+button{padding:8px 16px;border:1px solid var(--bds);border-radius:var(--r);background:transparent;color:var(--mu);cursor:pointer;font-size:13px;transition:all .15s}
+button:hover{background:var(--bd);color:var(--tx)}
+button.primary{background:var(--ac);border-color:var(--ac);color:#fff}
+button.primary:hover{opacity:.9}
+button.danger{border-color:var(--dn);color:var(--dn)}
+button.danger:hover{background:var(--dn);color:#fff}
+.empty-state{padding:40px 20px;text-align:center;color:var(--fa);font-size:13px}
+.status-msg{font-size:12px;padding:6px 10px;border-radius:5px;margin-top:10px;display:none}
+.status-ok{background:var(--al);color:var(--ad)}
+.status-err{background:#2E0A0A;color:var(--dn)}
+</style>
+</head>
+<body>
+<header>
+  <h1>BCS<em>Flow</em> — Settings</h1>
+  <a href="/">← Back</a>
+</header>
+
+<div class="page">
+  <aside class="sidebar">
+    <h2>Clients</h2>
+    <div class="client-list" id="clientList"></div>
+    <button class="add-btn" onclick="newClient()">+ New client</button>
+  </aside>
+
+  <div class="main" id="mainArea">
+    <div class="empty-state">
+      <p>Select a client to edit<br>or click <strong>+ New client</strong> to add one.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+let clients={};
+let activeId=null;
+
+async function loadClients(){
+  const r=await fetch('/clients');
+  clients=await r.json();
+  renderSidebar();
+}
+
+function renderSidebar(){
+  const list=document.getElementById('clientList');
+  list.innerHTML='';
+  Object.entries(clients).forEach(([id,cfg])=>{
+    const div=document.createElement('div');
+    div.className='client-item'+(id===activeId?' active':'');
+    div.onclick=()=>editClient(id);
+    div.innerHTML=`
+      <div>
+        <div class="ci-name">${esc(cfg.name||id)}</div>
+        <div class="ci-lang">${cfg.lang||'bs'} · ${cfg.register||'vi'}</div>
+      </div>
+      <button class="ci-del" onclick="deleteClient('${esc2(id)}',event)" title="Delete">×</button>`;
+    list.appendChild(div);
+  });
+}
+
+function editClient(id){
+  activeId=id;
+  renderSidebar();
+  const cfg=clients[id]||{};
+  renderForm(id, cfg);
+}
+
+function newClient(){
+  activeId=null;
+  renderSidebar();
+  renderForm('', {name:'',lang:'bs',register:'vi',prompt_ti:'',prompt_vi:'',tm_file:'translation_memory.json',notes:''});
+}
+
+function renderForm(id, cfg){
+  document.getElementById('mainArea').innerHTML=`
+    <div class="form-section">
+      <h3>${id?'Edit client':'New client'}</h3>
+      <div class="form-row">
+        <div class="field">
+          <label>Client name *</label>
+          <input type="text" id="f-name" value="${esc(cfg.name||'')}">
+        </div>
+        <div class="field">
+          <label>Client ID ${id?'(cannot change)':'(auto-generated)'}</label>
+          <input type="text" id="f-id" value="${esc(id)}" ${id?'disabled':''} placeholder="e.g. acme_corp">
+          ${!id?'<span class="hint">Lowercase, underscores only. Used in file names.</span>':''}
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Language</label>
+          <select id="f-lang">
+            <option value="bs" ${cfg.lang==='bs'?'selected':''}>bs-BA (Bosnian)</option>
+            <option value="hr" ${cfg.lang==='hr'?'selected':''}>hr-HR (Croatian)</option>
+            <option value="sr" ${cfg.lang==='sr'?'selected':''}>sr-RS (Serbian)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Default register</label>
+          <select id="f-reg">
+            <option value="vi" ${cfg.register==='vi'?'selected':''}>Vi — formal</option>
+            <option value="ti" ${cfg.register==='ti'?'selected':''}>ti — informal</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>Vi prompt file</label>
+          <input type="text" id="f-pvi" value="${esc(cfg.prompt_vi||'')}" placeholder="e.g. prompt_vi_myclient.txt">
+          <span class="hint">File in your prompts/ folder. Will be created from base if missing.</span>
+        </div>
+        <div class="field">
+          <label>ti prompt file</label>
+          <input type="text" id="f-pti" value="${esc(cfg.prompt_ti||'')}" placeholder="e.g. prompt_ti_myclient.txt">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label>TM file</label>
+          <input type="text" id="f-tm" value="${esc(cfg.tm_file||'translation_memory.json')}" placeholder="translation_memory.json">
+          <span class="hint">JSON file in your BCSFlow folder.</span>
+        </div>
+        <div class="field">
+          <label>Notes (internal)</label>
+          <input type="text" id="f-notes" value="${esc(cfg.notes||'')}" placeholder="e.g. mobile app, UI strings">
+        </div>
+      </div>
+      <div class="form-row full">
+        <div class="field">
+          <label>Seed glossary terms (optional)</label>
+          <textarea id="f-gloss" placeholder="One term per line: English → bs-BA&#10;focal point → žarišna tačka&#10;blending → mekšanje">${esc(cfg._seed_glossary||'')}</textarea>
+          <span class="hint">These will be added to the client TM on save.</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="saveClient('${esc2(id)}')">Save client</button>
+        ${id?`<button class="danger" onclick="deleteClient('${esc2(id)}',null)">Delete</button>`:''}
+      </div>
+      <div class="status-msg" id="save-status"></div>
+    </div>`;
+}
+
+async function saveClient(existingId){
+  const id=existingId||document.getElementById('f-id').value.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_');
+  if(!id){showStatus('Client ID required','err');return;}
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){showStatus('Name required','err');return;}
+  const cfg={
+    name,
+    lang:document.getElementById('f-lang').value,
+    register:document.getElementById('f-reg').value,
+    prompt_vi:document.getElementById('f-pvi').value.trim(),
+    prompt_ti:document.getElementById('f-pti').value.trim(),
+    tm_file:document.getElementById('f-tm').value.trim()||'translation_memory.json',
+    notes:document.getElementById('f-notes').value.trim(),
+  };
+  // Parse seed glossary
+  const gloss=document.getElementById('f-gloss').value.trim();
+  if(gloss){
+    const terms={};
+    gloss.split('\n').forEach(line=>{
+      const parts=line.split('→');
+      if(parts.length===2){terms[parts[0].trim()]=parts[1].trim();}
+    });
+    if(Object.keys(terms).length){
+      // Import to TM
+      await fetch('/tm/bulk',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({entries:terms,register:cfg.register,lang:cfg.lang})});
+    }
+  }
+  const r=await fetch('/clients/save',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id,config:cfg})});
+  const d=await r.json();
+  if(d.saved){
+    clients=d.clients;
+    activeId=id;
+    renderSidebar();
+    showStatus('Saved successfully','ok');
+  } else {
+    showStatus(d.error||'Save failed','err');
+  }
+}
+
+async function deleteClient(id, ev){
+  if(ev)ev.stopPropagation();
+  if(!confirm('Delete client "'+id+'"? This cannot be undone.'))return;
+  const r=await fetch('/clients/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id})});
+  const d=await r.json();
+  clients=d.clients;
+  activeId=null;
+  renderSidebar();
+  document.getElementById('mainArea').innerHTML='<div class="empty-state"><p>Client deleted.</p></div>';
+}
+
+function showStatus(msg, type){
+  const el=document.getElementById('save-status');
+  if(!el)return;
+  el.className='status-msg status-'+(type==='err'?'err':'ok');
+  el.textContent=msg;
+  el.style.display='block';
+  setTimeout(()=>{el.style.display='none';},3000);
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function esc2(s){return String(s||'').replace(/'/g,"\\'");}
+
+loadClients();
+</script>
+</body>
+</html>
